@@ -26,7 +26,7 @@ import java.util.Set;
  * Lightweight {@link IGuiceContext} implementation for unit tests.
  * <p>
  * Provides a minimal Guice injector and a ClassGraph scan result so that
- * tests can run without pulling in the full {@code com.guicedee:guice-injection}
+ * tests can run without pulling in the full {@code guiced.net:inject}
  * module.
  * <p>
  * On first call to {@link #inject()}, this context will:
