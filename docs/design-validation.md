@@ -4,7 +4,7 @@
 - Java 25 LTS + Maven — `rules/generative/language/java/java-25.rules.md`, `rules/generative/language/java/build-tooling.md`.
 - Guiced Vert.x bridge rules — `rules/generative/backend/guicedee/vertx/README.md` (glossary, lifecycle, codecs, configurators, verticles, testing).
 - Vert.x 5 reactive patterns — `rules/generative/backend/vertx/README.md`.
-- GuicedEE Client functions — `rules/generative/backend/guicedee/README.md`, `rules/generative/backend/guicedee/functions/guiced-vertx-rules.md`.
+- Guiced Client functions — `rules/generative/backend/guicedee/README.md`, `rules/generative/backend/guicedee/functions/guiced-vertx-rules.md`.
 - Fluent API: CRTP (no Builder) — `rules/generative/backend/fluent-api/crtp.rules.md`.
 - Logging — `rules/generative/backend/logging/README.md`.
 - JSpecify — `rules/generative/backend/jspecify/README.md`.

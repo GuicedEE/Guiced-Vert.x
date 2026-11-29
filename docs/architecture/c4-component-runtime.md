@@ -5,8 +5,8 @@ C4Component
     title Guiced-Vert.x Components (Library)
     Container_Boundary(lib, "Guiced-Vert.x Library") {
         Component(registry, "VertxEventRegistry", "Java", "Discovers event definitions, stores consumer/publisher metadata and type keys")
-        Component(prestart, "VertXPreStartup", "Java", "GuicedEE lifecycle hook to boot Vert.x, scan annotations, register codecs/consumers")
-        Component(poststart, "VertXPostStartup", "Java", "GuicedEE lifecycle hook to deploy verticles and run configurators; sets static VertX accessor")
+        Component(prestart, "VertXPreStartup", "Java", "Guiced lifecycle hook to boot Vert.x, scan annotations, register codecs/consumers")
+        Component(poststart, "VertXPostStartup", "Java", "Guiced lifecycle hook to deploy verticles and run configurators; sets static VertX accessor")
         Component(module, "VertXModule (Guice)", "Java", "Binds Vert.x instance, consumer classes, and VertxEventPublisher instances")
         Component(publisher, "VertxEventPublisher<T>", "Java", "Publish/send messages with codec resolution")
         Component(codec, "CodecRegistry", "Java", "Creates/registers codecs for discovered event types")

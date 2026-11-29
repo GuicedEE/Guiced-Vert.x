@@ -19,7 +19,7 @@ import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Auto-discovered JWT authentication provider for GuicedEE.
+ * Auto-discovered JWT authentication provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when a {@link JwtAuthOptions} annotation is found
  * on a class or {@code package-info.java}. Implements {@link IGuicedAuthenticationProvider}

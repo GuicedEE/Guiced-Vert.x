@@ -20,7 +20,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
- * Auto-discovered ABAC authorization provider for GuicedEE.
+ * Auto-discovered ABAC authorization provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when an {@link AbacOptions} annotation is found
  * on a class or {@code package-info.java}. Implements {@link IGuicedAuthorizationProvider}

@@ -94,7 +94,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
         }
 
 
-        // Get the service set via standard GuicedEE loading (handles ServiceLoader + ClassGraph)
+        // Get the service set via standard Guiced loading (handles ServiceLoader + ClassGraph)
         // Then dynamically add ClassGraph-discovered providers for optional auth modules
         // that aren't declared in module-info provides (to avoid ClassNotFoundException with requires static)
         for (Class<?> classInfo : Discovery.implementations(IGuicedAuthenticationProvider.class))

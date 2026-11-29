@@ -16,7 +16,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
- * Auto-discovered OTP authentication provider for GuicedEE.
+ * Auto-discovered OTP authentication provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when an {@link OtpAuthOptions} annotation is found
  * on a class or {@code package-info.java}. Creates either a {@link io.vertx.ext.auth.otp.hotp.HotpAuth} or

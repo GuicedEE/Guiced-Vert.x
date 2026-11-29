@@ -12,7 +12,7 @@
     <packaging>jar</packaging>
     <version>2.7.0-SNAPSHOT</version>
     <name>Guiced Vert.x</name>
-    <description>Guice-first integration layer for Vert.x 5: bootstraps Vert.x from GuicedEE, wires verticles and event
+    <description>Guice-first integration layer for Vert.x 5: bootstraps Vert.x from Guiced, wires verticles and event
         bus publishers/consumers, and supplies codecs plus Mutiny helpers.
     </description>
     <url>https://guicedee.com</url>

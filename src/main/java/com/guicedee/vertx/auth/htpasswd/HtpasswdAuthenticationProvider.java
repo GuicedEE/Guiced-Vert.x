@@ -15,7 +15,7 @@ import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Auto-discovered htpasswd authentication provider for GuicedEE.
+ * Auto-discovered htpasswd authentication provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when an {@link HtpasswdAuthOptions} annotation is found.
  * Authentication only — htpasswd provides no authorization.

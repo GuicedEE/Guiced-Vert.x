@@ -15,7 +15,7 @@ import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Auto-discovered htdigest authentication provider for GuicedEE.
+ * Auto-discovered htdigest authentication provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when an {@link HtdigestAuthOptions} annotation is found.
  * Authentication only — htdigest provides no authorization.

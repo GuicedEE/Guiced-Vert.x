@@ -6,9 +6,9 @@ C4Container
     Person(dev, "Developer")
 
     System_Boundary(app, "Host Application") {
-        Container(guicedee, "GuicedEE Client Runtime", "Java", "Lifecycle hooks and Guice injector")
+        Container(guicedee, "Guiced Client Runtime", "Java", "Lifecycle hooks and Guice injector")
         Container(guicedvertx, "Guiced-Vert.x Library", "Java", "Event annotations, registry, codecs, Guice module")
-        ContainerDb(config, "Configuration/Env", "Env/System properties", "Vert.x and GuicedEE settings")
+        ContainerDb(config, "Configuration/Env", "Env/System properties", "Vert.x and Guiced settings")
     }
 
     System_Ext(vertx, "Vert.x Runtime", "Java", "Event bus, codecs, Verticles")

@@ -62,7 +62,7 @@ public @interface AddressResolverOptions
      */
     int hostsRefreshPeriod() default 0;
 
-    /** Unit for hostsRefreshPeriod; milliseconds preserves the GuicedEE contract. */
+    /** Unit for hostsRefreshPeriod; milliseconds preserves the Guiced contract. */
     java.util.concurrent.TimeUnit hostsRefreshPeriodUnit() default java.util.concurrent.TimeUnit.MILLISECONDS;
 
     // DNS SERVERS CONFIGURATION

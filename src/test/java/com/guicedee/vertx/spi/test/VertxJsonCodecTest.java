@@ -16,7 +16,7 @@ import java.util.ServiceLoader;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Verifies that Vert.x is explicitly configured to use the GuicedEE Jackson 3
+ * Verifies that Vert.x is explicitly configured to use the Guiced Jackson 3
  * ({@code tools.jackson}) mapper for all of its JSON, instead of falling back to
  * Vert.x's Jackson 2 core-only codec (which throws
  * {@code "Mapping <type> is not available without Jackson Databind on the classpath"}).
@@ -62,7 +62,7 @@ public class VertxJsonCodecTest
     }
 
     /**
-     * The GuicedEE {@link JsonFactory} must be registered via the {@link ServiceLoader}
+     * The Guiced {@link JsonFactory} must be registered via the {@link ServiceLoader}
      * so Vert.x can discover it.
      */
     @Test
@@ -76,7 +76,7 @@ public class VertxJsonCodecTest
 
     /**
      * The factory must outrank Vert.x's default factory ({@link Integer#MAX_VALUE}) so it
-     * is selected, and must expose the GuicedEE-backed codec.
+     * is selected, and must expose the Guiced-backed codec.
      */
     @Test
     public void factoryWinsSelectionAndExposesCodec()
@@ -94,7 +94,7 @@ public class VertxJsonCodecTest
     public void vertxUsesGuicedCodec()
     {
         assertInstanceOf(GuicedVertxJsonCodec.class, Json.CODEC,
-                "Vert.x Json.CODEC must be the GuicedEE Jackson 3 codec");
+                "Vert.x Json.CODEC must be the Guiced Jackson 3 codec");
     }
 
     /**
@@ -117,7 +117,7 @@ public class VertxJsonCodecTest
     }
 
     /**
-     * Round-trips a POJO through Vert.x's encode/decode using the GuicedEE codec.
+     * Round-trips a POJO through Vert.x's encode/decode using the Guiced codec.
      */
     @Test
     public void decodesPojoThroughVertxJson()

@@ -5,7 +5,7 @@ import io.vertx.ext.auth.authorization.AuthorizationProvider;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Auto-discovered JWT authorization provider for GuicedEE.
+ * Auto-discovered JWT authorization provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when a {@link JwtAuthOptions} annotation is found
  * and {@link JwtAuthOptions#authorizationType()} is not {@code NONE}.

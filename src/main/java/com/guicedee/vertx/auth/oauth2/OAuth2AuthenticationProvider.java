@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Auto-discovered OAuth2 authentication provider for GuicedEE.
+ * Auto-discovered OAuth2 authentication provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when an {@link OAuth2Options} annotation is found
  * on a class or {@code package-info.java}. Implements {@link IGuicedAuthenticationProvider}

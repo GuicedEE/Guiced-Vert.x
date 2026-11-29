@@ -14,7 +14,7 @@ import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
- * Auto-discovered property-file authorization provider for GuicedEE.
+ * Auto-discovered property-file authorization provider for Guiced.
  * <p>
  * Activated <strong>only</strong> when a {@link PropertyFileAuthOptions} annotation is found.
  * Reads roles and permissions from the same Shiro-format properties file used

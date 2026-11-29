@@ -2,7 +2,7 @@
 
 ```mermaid
 sequenceDiagram
-    participant GEE as GuicedEE Lifecycle
+    participant GEE as Guiced Lifecycle
     participant Pre as VertXPreStartup
     participant Post as VertXPostStartup
     participant Reg as VertxEventRegistry
