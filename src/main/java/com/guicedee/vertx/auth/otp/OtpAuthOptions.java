@@ -42,8 +42,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface OtpAuthOptions
-{
+public @interface OtpAuthOptions {
     /**
      * The OTP type.
      *
@@ -95,4 +94,3 @@ public @interface OtpAuthOptions
      */
     long counter() default 0;
 }
-

@@ -7,8 +7,7 @@ import java.lang.annotation.Target;
 
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.PACKAGE, ElementType.TYPE})
-public @interface FileSystemOptions
-{
+public @interface FileSystemOptions {
     /**
      * Enables or disables class path resolution.
      * If enabled, Vert.x attempts to resolve files from the classpath when not found on the filesystem.
@@ -35,5 +34,4 @@ public @interface FileSystemOptions
 
     /** Use the cache directory exactly, without a generated suffix. */
     boolean fileCacheDirAsExactPath() default false;
-
 }

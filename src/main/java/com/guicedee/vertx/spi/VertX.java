@@ -153,5 +153,4 @@ public @interface VertX {
      * @return {@code true} if TCCL is disabled, {@code false} otherwise (default: false)
      */
     boolean disableTCCL() default false;
-
 }

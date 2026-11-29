@@ -34,8 +34,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface PropertyFileAuthOptions
-{
+public @interface PropertyFileAuthOptions {
     /**
      * The path to the properties file.
      *
@@ -44,4 +43,3 @@ public @interface PropertyFileAuthOptions
      */
     String path();
 }
-

@@ -95,10 +95,8 @@ public class GrpcTest {
             port = 50052,
             scheduleDeadlineAutomatically = true,
             deadlinePropagation = true,
-            defaultConnection = false
-    )
-    static class AnnotatedGrpcConfig {
-    }
+            defaultConnection = false)
+    static class AnnotatedGrpcConfig {}
 
     /**
      * Test gRPC module connecting to localhost.
@@ -116,4 +114,3 @@ public class GrpcTest {
         }
     }
 }
-

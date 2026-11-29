@@ -45,8 +45,7 @@ import java.util.function.Function;
  * provides IOtpAuthenticatorService with MyOtpService;
  * </pre>
  */
-public interface IOtpAuthenticatorService extends IDefaultService<IOtpAuthenticatorService>
-{
+public interface IOtpAuthenticatorService extends IDefaultService<IOtpAuthenticatorService> {
     /**
      * Returns a function that fetches an {@link Authenticator} by identifier.
      * <p>
@@ -70,4 +69,3 @@ public interface IOtpAuthenticatorService extends IDefaultService<IOtpAuthentica
      */
     Function<Authenticator, Future<Void>> authenticatorUpdater();
 }
-

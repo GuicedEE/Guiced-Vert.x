@@ -57,8 +57,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface AbacOptions
-{
+public @interface AbacOptions {
     /**
      * @return Inline policy definitions as JSON strings.
      *         Each string must be a valid JSON object matching the Policy format.
@@ -72,4 +71,3 @@ public @interface AbacOptions
      */
     String[] policyFiles() default {};
 }
-

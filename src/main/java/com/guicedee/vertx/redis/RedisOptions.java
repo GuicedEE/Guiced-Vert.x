@@ -181,4 +181,3 @@ public @interface RedisOptions {
         RESP3
     }
 }
-

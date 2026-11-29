@@ -18,7 +18,6 @@ import io.vertx.ext.auth.authorization.AuthorizationProvider;
 import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
-
 import java.util.*;
 
 /**
@@ -29,8 +28,7 @@ import java.util.*;
  * the Vert.x instance is available.
  */
 @Log4j2
-public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup>
-{
+public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup> {
     @Getter
     private static AuthOptions authOptions;
 
@@ -66,131 +64,127 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
             "com.guicedee.vertx.auth.htdigest.HtdigestAuthOptions");
 
     @Override
-    public List<Future<Boolean>> onStartup()
-    {
+    public List<Future<Boolean>> onStartup() {
         ScanResult scanResult = Discovery.scanResult();
         discoverAuthOptions(scanResult);
 
         // Load any explicitly-registered (ServiceLoader / module-info provides) custom providers up
         // front — these are an opt-in signal that auth is wanted, independent of the annotations.
-        Set<IGuicedAuthenticationProvider> authProviderSet = IGuiceContext.loaderToSetNoInjection(ServiceLoader.load(IGuicedAuthenticationProvider.class));
-        Set<IGuicedAuthorizationProvider> authzProviderSet = IGuiceContext.loaderToSetNoInjection(ServiceLoader.load(IGuicedAuthorizationProvider.class));
+        Set<IGuicedAuthenticationProvider> authProviderSet =
+                IGuiceContext.loaderToSetNoInjection(ServiceLoader.load(IGuicedAuthenticationProvider.class));
+        Set<IGuicedAuthorizationProvider> authzProviderSet =
+                IGuiceContext.loaderToSetNoInjection(ServiceLoader.load(IGuicedAuthorizationProvider.class));
 
         // Short-circuit: if no auth annotation is present and no custom provider is registered, skip
         // all provider discovery, instantiation and per-provider annotation scans entirely. The auth
         // SPIs are opt-in — there is nothing to wire when nothing requests authentication.
         if (authOptions == null
-            && authProviderSet.isEmpty()
-            && authzProviderSet.isEmpty()
-            && !hasAnyAuthAnnotation(scanResult))
-        {
-            log.debug("🔐 No @AuthOptions/auth annotations and no auth providers registered — skipping Vert.x auth discovery");
+                && authProviderSet.isEmpty()
+                && authzProviderSet.isEmpty()
+                && !hasAnyAuthAnnotation(scanResult)) {
+            log.debug(
+                    "🔐 No @AuthOptions/auth annotations and no auth providers registered — skipping Vert.x auth discovery");
             return List.of(Future.succeededFuture(true));
         }
 
-        if (authOptions != null)
-        {
+        if (authOptions != null) {
             applyAuthOptions(authOptions);
         }
-
 
         // Get the service set via standard Guiced loading (handles ServiceLoader + ClassGraph)
         // Then dynamically add ClassGraph-discovered providers for optional auth modules
         // that aren't declared in module-info provides (to avoid ClassNotFoundException with requires static)
-        for (Class<?> classInfo : Discovery.implementations(IGuicedAuthenticationProvider.class))
-        {
-            try
-            {
-                Class<? extends IGuicedAuthenticationProvider> implClass = (Class<? extends IGuicedAuthenticationProvider>) classInfo;
-                if (implClass.isInterface() || java.lang.reflect.Modifier.isAbstract(implClass.getModifiers()))
-                {
+        for (Class<?> classInfo : Discovery.implementations(IGuicedAuthenticationProvider.class)) {
+            try {
+                Class<? extends IGuicedAuthenticationProvider> implClass =
+                        (Class<? extends IGuicedAuthenticationProvider>) classInfo;
+                if (implClass.isInterface() || java.lang.reflect.Modifier.isAbstract(implClass.getModifiers())) {
                     continue;
                 }
                 // Only add if not already present from ServiceLoader
-                if (authProviderSet.stream().noneMatch(p -> p.getClass().equals(implClass)))
-                {
-                    IGuicedAuthenticationProvider instance = implClass.getDeclaredConstructor().newInstance();
+                if (authProviderSet.stream().noneMatch(p -> p.getClass().equals(implClass))) {
+                    IGuicedAuthenticationProvider instance =
+                            implClass.getDeclaredConstructor().newInstance();
                     authProviderSet.add(instance);
                     log.debug("Dynamically added authentication provider: {}", implClass.getName());
                 }
-            }
-            catch (NoClassDefFoundError e)
-            {
-                log.debug("Skipping authentication provider {} - optional dependency not available: {}", classInfo.getName(), e.getMessage());
-            }
-            catch (Exception e)
-            {
+            } catch (NoClassDefFoundError e) {
+                log.debug(
+                        "Skipping authentication provider {} - optional dependency not available: {}",
+                        classInfo.getName(),
+                        e.getMessage());
+            } catch (Exception e) {
                 log.warn("Failed to instantiate authentication provider {}: {}", classInfo.getName(), e.getMessage());
             }
         }
         IGuiceContext.getAllLoadedServices().put(IGuicedAuthenticationProvider.class, authProviderSet);
-        for (IGuicedAuthenticationProvider spiProvider : authProviderSet)
-        {
+        for (IGuicedAuthenticationProvider spiProvider : authProviderSet) {
             AuthenticationProvider provider = spiProvider.getAuthenticationProvider();
-            if (provider != null)
-            {
+            if (provider != null) {
                 authenticationProviders.add(provider);
-                log.info("Registered authentication provider: {}", spiProvider.getClass().getName());
+                log.info(
+                        "Registered authentication provider: {}",
+                        spiProvider.getClass().getName());
             }
         }
 
         // Same pattern for authorization providers
-        for (Class<?> classInfo : Discovery.implementations(IGuicedAuthorizationProvider.class))
-        {
-            try
-            {
-                Class<? extends IGuicedAuthorizationProvider> implClass = (Class<? extends IGuicedAuthorizationProvider>) classInfo;
-                if (implClass.isInterface() || java.lang.reflect.Modifier.isAbstract(implClass.getModifiers()))
-                {
+        for (Class<?> classInfo : Discovery.implementations(IGuicedAuthorizationProvider.class)) {
+            try {
+                Class<? extends IGuicedAuthorizationProvider> implClass =
+                        (Class<? extends IGuicedAuthorizationProvider>) classInfo;
+                if (implClass.isInterface() || java.lang.reflect.Modifier.isAbstract(implClass.getModifiers())) {
                     continue;
                 }
-                if (authzProviderSet.stream().noneMatch(p -> p.getClass().equals(implClass)))
-                {
-                    IGuicedAuthorizationProvider instance = implClass.getDeclaredConstructor().newInstance();
+                if (authzProviderSet.stream().noneMatch(p -> p.getClass().equals(implClass))) {
+                    IGuicedAuthorizationProvider instance =
+                            implClass.getDeclaredConstructor().newInstance();
                     authzProviderSet.add(instance);
                     log.debug("Dynamically added authorization provider: {}", implClass.getName());
                 }
-            }
-            catch (NoClassDefFoundError e)
-            {
-                log.debug("Skipping authorization provider {} - optional dependency not available: {}", classInfo.getName(), e.getMessage());
-            }
-            catch (Exception e)
-            {
+            } catch (NoClassDefFoundError e) {
+                log.debug(
+                        "Skipping authorization provider {} - optional dependency not available: {}",
+                        classInfo.getName(),
+                        e.getMessage());
+            } catch (Exception e) {
                 log.warn("Failed to instantiate authorization provider {}: {}", classInfo.getName(), e.getMessage());
             }
         }
         IGuiceContext.getAllLoadedServices().put(IGuicedAuthorizationProvider.class, authzProviderSet);
-        for (IGuicedAuthorizationProvider spiProvider : authzProviderSet)
-        {
+        for (IGuicedAuthorizationProvider spiProvider : authzProviderSet) {
             AuthorizationProvider provider = spiProvider.getAuthorizationProvider();
-            if (provider != null)
-            {
+            if (provider != null) {
                 authorizationProviders.add(provider);
-                log.info("Registered authorization provider: {}", spiProvider.getClass().getName());
+                log.info(
+                        "Registered authorization provider: {}",
+                        spiProvider.getClass().getName());
             }
         }
 
         // Build ChainAuth if there are authentication providers
-        if (!authenticationProviders.isEmpty())
-        {
+        if (!authenticationProviders.isEmpty()) {
             AuthOptions.ChainMode mode = authOptions != null ? authOptions.chainMode() : AuthOptions.ChainMode.ANY;
             String modeEnv = env("CHAIN_MODE", mode.name());
             AuthOptions.ChainMode resolvedMode = AuthOptions.ChainMode.valueOf(modeEnv);
 
             chainAuth = resolvedMode == AuthOptions.ChainMode.ALL ? ChainAuth.all() : ChainAuth.any();
-            for (AuthenticationProvider provider : authenticationProviders)
-            {
+            for (AuthenticationProvider provider : authenticationProviders) {
                 chainAuth.add(provider);
             }
-            log.info("Built ChainAuth ({}) with {} authentication provider(s)", resolvedMode, authenticationProviders.size());
+            log.info(
+                    "Built ChainAuth ({}) with {} authentication provider(s)",
+                    resolvedMode,
+                    authenticationProviders.size());
         }
 
         // Configure PRNG system properties
         configurePrng();
 
-        log.debug("🔐 Vert.x auth startup complete: {} authentication provider(s), {} authorization provider(s)",
-                authenticationProviders.size(), authorizationProviders.size());
+        log.debug(
+                "🔐 Vert.x auth startup complete: {} authentication provider(s), {} authorization provider(s)",
+                authenticationProviders.size(),
+                authorizationProviders.size());
 
         return List.of(Future.succeededFuture(true));
     }
@@ -201,53 +195,66 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
      * not configured. Annotations are looked up by FQN so optional modules absent from the
      * module path are simply not found (rather than failing the scan).
      */
-    private boolean hasAnyAuthAnnotation(ScanResult scanResult)
-    {
+    private boolean hasAnyAuthAnnotation(ScanResult scanResult) {
         if (AUTH_OPTION_ANNOTATIONS.stream().anyMatch(Discovery::hasRegisteredAnnotation)) return true;
         if (scanResult == null) return false;
-        for (String annotationName : AUTH_OPTION_ANNOTATIONS)
-        {
+        for (String annotationName : AUTH_OPTION_ANNOTATIONS) {
             if (!scanResult.getClassesWithAnnotation(annotationName).isEmpty()
-                    || scanResult.getPackageInfo().stream().anyMatch(pkg -> pkg.getDirectAnnotationInfo(annotationName) != null))
-            {
+                    || scanResult.getPackageInfo().stream()
+                            .anyMatch(pkg -> pkg.getDirectAnnotationInfo(annotationName) != null)) {
                 return true;
             }
         }
         return false;
     }
 
-    private void discoverAuthOptions(ScanResult scanResult)
-    {
-        authOptions = Discovery.singleAnnotation(AuthOptions.class).map(this::wrapAuthOptions).orElse(null);
+    private void discoverAuthOptions(ScanResult scanResult) {
+        authOptions = Discovery.singleAnnotation(AuthOptions.class)
+                .map(this::wrapAuthOptions)
+                .orElse(null);
     }
 
-    private AuthOptions wrapAuthOptions(AuthOptions ann)
-    {
-        return new AuthOptions()
-        {
+    private AuthOptions wrapAuthOptions(AuthOptions ann) {
+        return new AuthOptions() {
             @Override
-            public Class<? extends java.lang.annotation.Annotation> annotationType() { return AuthOptions.class; }
+            public Class<? extends java.lang.annotation.Annotation> annotationType() {
+                return AuthOptions.class;
+            }
 
             @Override
-            public ChainMode chainMode() { return ChainMode.valueOf(env("CHAIN_MODE", ann.chainMode().name())); }
+            public ChainMode chainMode() {
+                return ChainMode.valueOf(env("CHAIN_MODE", ann.chainMode().name()));
+            }
 
             @Override
-            public AuthKeyStore keyStore() { return ann.keyStore(); }
+            public AuthKeyStore keyStore() {
+                return ann.keyStore();
+            }
 
             @Override
-            public AuthPubSecKey[] pubSecKeys() { return ann.pubSecKeys(); }
+            public AuthPubSecKey[] pubSecKeys() {
+                return ann.pubSecKeys();
+            }
 
             @Override
-            public String prngAlgorithm() { return env("PRNG_ALGORITHM", ann.prngAlgorithm()); }
+            public String prngAlgorithm() {
+                return env("PRNG_ALGORITHM", ann.prngAlgorithm());
+            }
 
             @Override
-            public long prngSeedInterval() { return Long.parseLong(env("PRNG_SEED_INTERVAL", String.valueOf(ann.prngSeedInterval()))); }
+            public long prngSeedInterval() {
+                return Long.parseLong(env("PRNG_SEED_INTERVAL", String.valueOf(ann.prngSeedInterval())));
+            }
 
             @Override
-            public int prngSeedBits() { return Integer.parseInt(env("PRNG_SEED_BITS", String.valueOf(ann.prngSeedBits()))); }
+            public int prngSeedBits() {
+                return Integer.parseInt(env("PRNG_SEED_BITS", String.valueOf(ann.prngSeedBits())));
+            }
 
             @Override
-            public int leeway() { return Integer.parseInt(env("LEEWAY", String.valueOf(ann.leeway()))); }
+            public int leeway() {
+                return Integer.parseInt(env("LEEWAY", String.valueOf(ann.leeway())));
+            }
         };
     }
 
@@ -258,13 +265,11 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
                 "VERTX_AUTH_LEEWAY", String.valueOf(options == null ? 0 : options.leeway())));
     }
 
-    private void applyAuthOptions(AuthOptions opts)
-    {
+    private void applyAuthOptions(AuthOptions opts) {
         // KeyStore configuration
         AuthKeyStore ks = opts.keyStore();
         String ksPath = env("KEYSTORE_PATH", ks.path());
-        if (!ksPath.isBlank())
-        {
+        if (!ksPath.isBlank()) {
             keyStoreOptions = new KeyStoreOptions()
                     .setPath(ksPath)
                     .setType(env("KEYSTORE_TYPE", ks.type()))
@@ -272,8 +277,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
 
             String alias = env("KEYSTORE_ALIAS", ks.alias());
             String aliasPassword = env("KEYSTORE_ALIAS_PASSWORD", ks.aliasPassword());
-            if (!alias.isBlank() && !aliasPassword.isBlank())
-            {
+            if (!alias.isBlank() && !aliasPassword.isBlank()) {
                 keyStoreOptions.putPasswordProtection(alias, aliasPassword);
             }
 
@@ -281,32 +285,25 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
         }
 
         // PubSecKey configuration
-        for (int i = 0; i < opts.pubSecKeys().length; i++)
-        {
+        for (int i = 0; i < opts.pubSecKeys().length; i++) {
             AuthPubSecKey psk = opts.pubSecKeys()[i];
             String algorithm = env("PUBSECKEY_" + i + "_ALGORITHM", psk.algorithm());
             String buffer = env("PUBSECKEY_" + i + "_BUFFER", psk.buffer());
             String path = env("PUBSECKEY_" + i + "_PATH", psk.path());
 
-            if (!algorithm.isBlank())
-            {
+            if (!algorithm.isBlank()) {
                 PubSecKeyOptions options = new PubSecKeyOptions().setAlgorithm(algorithm);
-                if (!buffer.isBlank())
-                {
+                if (!buffer.isBlank()) {
                     options.setBuffer(io.vertx.core.buffer.Buffer.buffer(buffer));
-                }
-                else if (!path.isBlank())
-                {
+                } else if (!path.isBlank()) {
                     // Load PEM content from file path using Vert.x filesystem
-                    try
-                    {
+                    try {
                         io.vertx.core.buffer.Buffer fileContent = com.guicedee.vertx.spi.VertXPreStartup.getVertx()
-                                .fileSystem().readFileBlocking(path);
+                                .fileSystem()
+                                .readFileBlocking(path);
                         options.setBuffer(fileContent);
                         log.info("Loaded PEM key from file: {}", path);
-                    }
-                    catch (Exception e)
-                    {
+                    } catch (Exception e) {
                         log.error("Failed to load PEM key from file: {}", path, e);
                     }
                 }
@@ -316,45 +313,38 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
         }
     }
 
-    private void configurePrng()
-    {
-        if (authOptions == null)
-        {
+    private void configurePrng() {
+        if (authOptions == null) {
             return;
         }
 
         String prngAlgorithm = authOptions.prngAlgorithm();
-        if (!prngAlgorithm.isBlank())
-        {
+        if (!prngAlgorithm.isBlank()) {
             System.setProperty("io.vertx.ext.auth.prng.algorithm", prngAlgorithm);
             log.info("PRNG algorithm set to: {}", prngAlgorithm);
         }
 
         long seedInterval = authOptions.prngSeedInterval();
-        if (seedInterval > 0)
-        {
+        if (seedInterval > 0) {
             System.setProperty("io.vertx.ext.auth.prng.seed.interval", String.valueOf(seedInterval));
             log.info("PRNG seed interval set to: {}ms", seedInterval);
         }
 
         int seedBits = authOptions.prngSeedBits();
-        if (seedBits > 0)
-        {
+        if (seedBits > 0) {
             System.setProperty("io.vertx.ext.auth.prng.seed.bits", String.valueOf(seedBits));
             log.info("PRNG seed bits set to: {}", seedBits);
         }
     }
 
-    static String env(String property, String defaultValue)
-    {
+    static String env(String property, String defaultValue) {
         return Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_" + property, defaultValue);
     }
 
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset()
-    {
+    public static void reset() {
         authOptions = null;
         chainAuth = null;
         authenticationProviders.clear();
@@ -364,9 +354,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return Integer.MIN_VALUE + 50;
     }
 }
-

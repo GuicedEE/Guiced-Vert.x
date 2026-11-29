@@ -31,8 +31,7 @@ public class JsonConversionTest {
         private boolean active;
 
         // Default constructor required for Jackson
-        public TestData() {
-        }
+        public TestData() {}
 
         public TestData(String name, int age, boolean active) {
             this.name = name;
@@ -46,8 +45,7 @@ public class JsonConversionTest {
      */
     @VertxEventDefinition(value = "test.json.conversion", options = @VertxEventOptions(localOnly = true))
     public String handleJsonConversion(TestData data) {
-        log.info("Received TestData: name={}, age={}, active={}", 
-                data.getName(), data.getAge(), data.isActive());
+        log.info("Received TestData: name={}, age={}, active={}", data.getName(), data.getAge(), data.isActive());
         return "Processed TestData: " + data.getName();
     }
 
@@ -57,8 +55,11 @@ public class JsonConversionTest {
     @VertxEventDefinition(value = "test.json.conversion.message", options = @VertxEventOptions(localOnly = true))
     public String handleJsonConversionMessage(Message<TestData> message) {
         TestData data = message.body();
-        log.info("Received TestData via Message: name={}, age={}, active={}", 
-                data.getName(), data.getAge(), data.isActive());
+        log.info(
+                "Received TestData via Message: name={}, age={}, active={}",
+                data.getName(),
+                data.getAge(),
+                data.isActive());
         return "Processed TestData via Message: " + data.getName();
     }
 
@@ -78,15 +79,16 @@ public class JsonConversionTest {
     public void testJsonConversion() throws Exception {
         log.info("Starting testJsonConversion");
 
-        JsonObject jsonObject = new JsonObject()
-                .put("name", "Test User")
-                .put("age", 30)
-                .put("active", true);
+        JsonObject jsonObject =
+                new JsonObject().put("name", "Test User").put("age", 30).put("active", true);
 
         var vertx = IGuiceContext.get(io.vertx.core.Vertx.class);
 
-        var result = vertx.eventBus().request("test.json.conversion", jsonObject)
-                .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+        var result = vertx.eventBus()
+                .request("test.json.conversion", jsonObject)
+                .toCompletionStage()
+                .toCompletableFuture()
+                .get(10, TimeUnit.SECONDS);
 
         assertNotNull(result);
         assertEquals("Processed TestData: Test User", result.body());
@@ -100,15 +102,16 @@ public class JsonConversionTest {
     public void testJsonConversionMessage() throws Exception {
         log.info("Starting testJsonConversionMessage");
 
-        JsonObject jsonObject = new JsonObject()
-                .put("name", "Test User")
-                .put("age", 30)
-                .put("active", true);
+        JsonObject jsonObject =
+                new JsonObject().put("name", "Test User").put("age", 30).put("active", true);
 
         var vertx = IGuiceContext.get(io.vertx.core.Vertx.class);
 
-        var result = vertx.eventBus().request("test.json.conversion.message", jsonObject)
-                .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+        var result = vertx.eventBus()
+                .request("test.json.conversion.message", jsonObject)
+                .toCompletionStage()
+                .toCompletableFuture()
+                .get(10, TimeUnit.SECONDS);
 
         assertNotNull(result);
         assertEquals("Processed TestData via Message: Test User", result.body());

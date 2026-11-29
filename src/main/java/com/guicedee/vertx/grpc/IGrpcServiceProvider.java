@@ -29,4 +29,3 @@ public interface IGrpcServiceProvider {
      */
     void registerServices(GrpcServer server);
 }
-

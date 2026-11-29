@@ -48,11 +48,10 @@ public class HttpProxyTest {
         originServer = vertx.createHttpServer();
         originServer.requestHandler(req -> {
             log.info("Origin received: {} {}", req.method(), req.uri());
-            req.response()
-                    .putHeader("Content-Type", "text/plain")
-                    .end(ORIGIN_RESPONSE);
+            req.response().putHeader("Content-Type", "text/plain").end(ORIGIN_RESPONSE);
         });
-        originServer.listen(ORIGIN_PORT, "127.0.0.1")
+        originServer
+                .listen(ORIGIN_PORT, "127.0.0.1")
                 .onSuccess(s -> {
                     log.info("✅ Origin server listening on port {}", s.actualPort());
                     started.complete(null);
@@ -117,4 +116,3 @@ public class HttpProxyTest {
         }
     }
 }
-

@@ -24,8 +24,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface HtpasswdAuthOptions
-{
+public @interface HtpasswdAuthOptions {
     /**
      * @return Path to the htpasswd file. Default {@code ".htpasswd"} (project root).
      */
@@ -37,4 +36,3 @@ public @interface HtpasswdAuthOptions
      */
     boolean plainTextEnabled() default false;
 }
-

@@ -1,10 +1,8 @@
 open module guiced.vertx.test {
     requires com.google.guice;
-
     requires com.guicedee.client;
     requires com.guicedee.vertx;
     requires com.guicedee.jsonrepresentation;
-
     requires io.vertx.core;
     requires io.vertx.auth.common;
     requires io.vertx.auth.jwt;
@@ -18,7 +16,6 @@ open module guiced.vertx.test {
     requires io.vertx.grpc.server;
     requires io.vertx.grpc.client;
     requires io.vertx.grpc.common;
-
     requires io.github.classgraph;
     requires org.apache.logging.log4j;
     requires static lombok;
@@ -28,9 +25,12 @@ open module guiced.vertx.test {
     exports com.guicedee.vertx.spi.test;
 
     uses io.vertx.core.spi.JsonFactory;
-    provides com.guicedee.vertx.spi.VertxConfigurator with com.guicedee.vertx.test.EnvironmentOptionsObserver;
+
+    provides com.guicedee.vertx.spi.VertxConfigurator with
+            com.guicedee.vertx.test.EnvironmentOptionsObserver;
+
     uses com.guicedee.client.services.lifecycle.IGuicePreDestroy;
 
-    provides com.guicedee.client.services.IGuiceProvider
-            with com.guicedee.vertx.test.TestGuiceProvider;
+    provides com.guicedee.client.services.IGuiceProvider with
+            com.guicedee.vertx.test.TestGuiceProvider;
 }

@@ -21,27 +21,23 @@ import lombok.extern.log4j.Log4j2;
  * by {@link PropertyFileAuthenticationProvider}.
  */
 @Log4j2
-public class PropertyFileAuthorizationProvider implements IGuicedAuthorizationProvider
-{
+public class PropertyFileAuthorizationProvider implements IGuicedAuthorizationProvider {
     /**
      * Default Constructor for PropertyFileAuthorizationProvider
      */
-    public PropertyFileAuthorizationProvider()
-    {
-        //No config required
+    public PropertyFileAuthorizationProvider() {
+        // No config required
     }
 
     @Getter
     private static io.vertx.ext.auth.properties.PropertyFileAuthorization propertyFileAuthz;
 
     @Override
-    public AuthorizationProvider getAuthorizationProvider()
-    {
+    public AuthorizationProvider getAuthorizationProvider() {
         ScanResult scanResult = Discovery.scanResult();
         PropertyFileAuthOptions ann = discoverOptions(scanResult);
 
-        if (ann == null)
-        {
+        if (ann == null) {
             log.debug("No @PropertyFileAuthOptions found — property file authorization not activated");
             return null;
         }
@@ -49,37 +45,30 @@ public class PropertyFileAuthorizationProvider implements IGuicedAuthorizationPr
         Vertx vertx = VertXPreStartup.getVertx();
         String path = PropertyFileAuthenticationProvider.resolvePath(ann);
 
-        if (path.isBlank())
-        {
+        if (path.isBlank()) {
             return null;
         }
 
-        try
-        {
+        try {
             propertyFileAuthz = io.vertx.ext.auth.properties.PropertyFileAuthorization.create(vertx, path);
             log.info("Property file authorization provider created: path={}", path);
             return propertyFileAuthz;
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             log.error("Failed to create property file authorization provider from: {}", path, e);
             return null;
         }
     }
 
-    private PropertyFileAuthOptions discoverOptions(ScanResult scanResult)
-    {
+    private PropertyFileAuthOptions discoverOptions(ScanResult scanResult) {
         return Discovery.singleAnnotation(PropertyFileAuthOptions.class).orElse(null);
     }
 
-    public static void reset()
-    {
+    public static void reset() {
         propertyFileAuthz = null;
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return 120;
     }
 }

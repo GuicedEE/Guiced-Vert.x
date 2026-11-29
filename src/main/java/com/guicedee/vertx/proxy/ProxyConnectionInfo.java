@@ -9,7 +9,6 @@ import lombok.experimental.Accessors;
 import java.util.ArrayList;
 import java.util.List;
 
-
 /**
  * Configuration holder for a Vert.x HTTP reverse proxy.
  * <p>
@@ -110,5 +109,3 @@ public class ProxyConnectionInfo {
         return this;
     }
 }
-
-

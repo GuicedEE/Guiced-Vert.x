@@ -13,8 +13,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({})
-public @interface AuthPubSecKey
-{
+public @interface AuthPubSecKey {
     /**
      * @return Algorithm for the key (e.g. "RS256", "ES256", "HS256").
      */
@@ -32,5 +31,3 @@ public @interface AuthPubSecKey
      */
     String path() default "";
 }
-
-

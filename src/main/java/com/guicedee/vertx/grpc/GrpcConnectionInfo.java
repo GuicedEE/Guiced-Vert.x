@@ -6,7 +6,6 @@ import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 
-
 /**
  * Configuration holder for a Vert.x gRPC server and client connection.
  * <p>
@@ -88,4 +87,3 @@ public class GrpcConnectionInfo {
      */
     private boolean defaultConnection = true;
 }
-

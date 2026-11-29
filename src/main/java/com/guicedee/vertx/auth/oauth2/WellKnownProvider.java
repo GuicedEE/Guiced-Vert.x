@@ -7,8 +7,7 @@ package com.guicedee.vertx.auth.oauth2;
  * OpenID Connect Discovery (or provider-specific helpers) to auto-configure
  * endpoints, JWK keys, and token validation — only client ID and secret are required.
  */
-public enum WellKnownProvider
-{
+public enum WellKnownProvider {
     /**
      * Custom provider — all endpoints must be configured manually via
      * {@link OAuth2Options#site()}, {@link OAuth2Options#authorizationPath()}, etc.
@@ -62,4 +61,3 @@ public enum WellKnownProvider
      */
     OPENID_CONNECT
 }
-

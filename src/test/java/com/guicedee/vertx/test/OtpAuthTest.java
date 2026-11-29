@@ -18,19 +18,15 @@ import static org.junit.jupiter.api.Assertions.*;
  * Tests for the OTP (TOTP) authentication provider.
  * Uses an in-memory authenticator store.
  */
-class OtpAuthTest
-{
+class OtpAuthTest {
     private static Vertx vertx;
     private static TotpAuth totpAuth;
     private static final ConcurrentHashMap<String, Authenticator> store = new ConcurrentHashMap<>();
 
     @BeforeAll
-    static void setUp()
-    {
+    static void setUp() {
         vertx = Vertx.vertx();
-        totpAuth = TotpAuth.create(new TotpAuthOptions()
-                .setPasswordLength(6)
-                .setPeriod(30));
+        totpAuth = TotpAuth.create(new TotpAuthOptions().setPasswordLength(6).setPeriod(30));
 
         totpAuth.authenticatorFetcher(id -> {
             Authenticator auth = store.get(id);
@@ -44,23 +40,19 @@ class OtpAuthTest
     }
 
     @AfterAll
-    static void tearDown()
-    {
-        if (vertx != null)
-        {
+    static void tearDown() {
+        if (vertx != null) {
             vertx.close().toCompletionStage().toCompletableFuture().join();
         }
     }
 
     @BeforeEach
-    void resetStore()
-    {
+    void resetStore() {
         store.clear();
     }
 
     @Test
-    void keyGeneratorCreatesValidKey()
-    {
+    void keyGeneratorCreatesValidKey() {
         OtpKey key = OtpKeyGenerator.create().generate();
         assertNotNull(key);
         assertNotNull(key.getKey());
@@ -68,12 +60,13 @@ class OtpAuthTest
     }
 
     @Test
-    void createAuthenticatorAndGenerateUri()
-    {
+    void createAuthenticatorAndGenerateUri() {
         OtpKey key = OtpKeyGenerator.create().generate();
 
         var authenticator = totpAuth.createAuthenticator("user-1", key)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertNotNull(authenticator);
         assertEquals("user-1", authenticator.getIdentifier());
@@ -90,40 +83,48 @@ class OtpAuthTest
     }
 
     @Test
-    void wrongCodeFails()
-    {
+    void wrongCodeFails() {
         OtpKey key = OtpKeyGenerator.create().generate();
 
         totpAuth.createAuthenticator("user-2", key)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         // Use an obviously wrong code
-        assertThrows(Exception.class, () ->
-                totpAuth.authenticate(new OtpCredentials("user-2", "000000"))
-                        .toCompletionStage().toCompletableFuture().join());
+        assertThrows(
+                Exception.class,
+                () -> totpAuth.authenticate(new OtpCredentials("user-2", "000000"))
+                        .toCompletionStage()
+                        .toCompletableFuture()
+                        .join());
     }
 
     @Test
-    void unknownUserFails()
-    {
-        assertThrows(Exception.class, () ->
-                totpAuth.authenticate(new OtpCredentials("nonexistent", "123456"))
-                        .toCompletionStage().toCompletableFuture().join());
+    void unknownUserFails() {
+        assertThrows(
+                Exception.class,
+                () -> totpAuth.authenticate(new OtpCredentials("nonexistent", "123456"))
+                        .toCompletionStage()
+                        .toCompletableFuture()
+                        .join());
     }
 
     @Test
-    void multipleUsersIsolated()
-    {
+    void multipleUsersIsolated() {
         OtpKey key1 = OtpKeyGenerator.create().generate();
         OtpKey key2 = OtpKeyGenerator.create().generate();
 
         totpAuth.createAuthenticator("alice", key1)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
         totpAuth.createAuthenticator("bob", key2)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertEquals(2, store.size());
         assertNotEquals(store.get("alice").getKey(), store.get("bob").getKey());
     }
 }
-

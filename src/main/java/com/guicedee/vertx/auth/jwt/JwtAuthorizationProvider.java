@@ -15,37 +15,31 @@ import lombok.extern.log4j.Log4j2;
  * depending on the configured type.
  */
 @Log4j2
-public class JwtAuthorizationProvider implements IGuicedAuthorizationProvider
-{
+public class JwtAuthorizationProvider implements IGuicedAuthorizationProvider {
     @Override
-    public AuthorizationProvider getAuthorizationProvider()
-    {
+    public AuthorizationProvider getAuthorizationProvider() {
         JwtAuthOptions opts = JwtAuthenticationProvider.getJwtAuthOptions();
-        if (opts == null)
-        {
+        if (opts == null) {
             log.debug("No @JwtAuthOptions found — JWT authorization provider not activated");
             return null;
         }
 
-        String authzTypeStr = JwtAuthenticationProvider.env("AUTHORIZATION_TYPE", opts.authorizationType().name());
+        String authzTypeStr = JwtAuthenticationProvider.env(
+                "AUTHORIZATION_TYPE", opts.authorizationType().name());
         JwtAuthorizationType authzType = JwtAuthorizationType.valueOf(authzTypeStr);
 
-        if (authzType == JwtAuthorizationType.NONE)
-        {
+        if (authzType == JwtAuthorizationType.NONE) {
             log.debug("JWT authorization type is NONE — skipping");
             return null;
         }
 
-        return switch (authzType)
-        {
-            case JWT ->
-            {
+        return switch (authzType) {
+            case JWT -> {
                 String claimKey = JwtAuthenticationProvider.env("PERMISSIONS_CLAIM_KEY", opts.permissionsClaimKey());
                 log.info("JWT authorization provider created: type=JWT, permissionsClaimKey={}", claimKey);
                 yield io.vertx.ext.auth.jwt.authorization.JWTAuthorization.create(claimKey);
             }
-            case MICROPROFILE ->
-            {
+            case MICROPROFILE -> {
                 log.info("JWT authorization provider created: type=MicroProfile (groups claim)");
                 yield io.vertx.ext.auth.jwt.authorization.MicroProfileAuthorization.create();
             }
@@ -54,8 +48,7 @@ public class JwtAuthorizationProvider implements IGuicedAuthorizationProvider
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return 90;
     }
 }

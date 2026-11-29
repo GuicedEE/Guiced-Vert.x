@@ -110,4 +110,3 @@ public @interface GrpcOptions {
      */
     boolean defaultConnection() default true;
 }
-

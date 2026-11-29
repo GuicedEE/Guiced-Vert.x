@@ -13,8 +13,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({})
-public @interface JwtPubSecKey
-{
+public @interface JwtPubSecKey {
     /**
      * @return Algorithm for the key (e.g. {@code "RS256"}, {@code "ES256"}, {@code "HS256"}).
      */
@@ -37,4 +36,3 @@ public @interface JwtPubSecKey
      */
     String id() default "";
 }
-

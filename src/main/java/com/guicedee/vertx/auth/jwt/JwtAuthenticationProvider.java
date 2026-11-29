@@ -49,8 +49,7 @@ import lombok.extern.log4j.Log4j2;
  * </ul>
  */
 @Log4j2
-public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
-{
+public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider {
     @Getter
     private static io.vertx.ext.auth.jwt.JWTAuth jwtAuth;
 
@@ -58,32 +57,28 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
     private static JwtAuthOptions jwtAuthOptions;
 
     @Override
-    public AuthenticationProvider getAuthenticationProvider()
-    {
+    public AuthenticationProvider getAuthenticationProvider() {
         ScanResult scanResult = Discovery.scanResult();
         jwtAuthOptions = discoverJwtAuthOptions(scanResult);
 
-        if (jwtAuthOptions == null)
-        {
+        if (jwtAuthOptions == null) {
             log.debug("No @JwtAuthOptions annotation found — JWT provider not activated");
             return null;
         }
 
         Vertx vertx = VertXPreStartup.getVertx();
 
-        try
-        {
+        try {
             io.vertx.ext.auth.jwt.JWTAuthOptions vertxOpts = buildVertxJwtAuthOptions(jwtAuthOptions, vertx);
             jwtAuth = io.vertx.ext.auth.jwt.JWTAuth.create(vertx, vertxOpts);
 
-            log.info("JWT authentication provider created: algorithm={}, issuer={}, audience={}",
+            log.info(
+                    "JWT authentication provider created: algorithm={}, issuer={}, audience={}",
                     resolveString("ALGORITHM", jwtAuthOptions.algorithm(), "HS256"),
                     resolveString("ISSUER", jwtAuthOptions.issuer(), ""),
                     String.join(",", jwtAuthOptions.audience()));
             return jwtAuth;
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             log.error("Failed to create JWT authentication provider", e);
             return null;
         }
@@ -91,14 +86,12 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
 
     // ── Options builder ─────────────────────────────────
 
-    private io.vertx.ext.auth.jwt.JWTAuthOptions buildVertxJwtAuthOptions(JwtAuthOptions ann, Vertx vertx)
-    {
+    private io.vertx.ext.auth.jwt.JWTAuthOptions buildVertxJwtAuthOptions(JwtAuthOptions ann, Vertx vertx) {
         var opts = new io.vertx.ext.auth.jwt.JWTAuthOptions();
 
         // KeyStore
         String ksPath = resolveString("KEYSTORE_PATH", ann.keystorePath(), "");
-        if (!ksPath.isBlank())
-        {
+        if (!ksPath.isBlank()) {
             var ks = new KeyStoreOptions()
                     .setPath(ksPath)
                     .setType(resolveString("KEYSTORE_TYPE", ann.keystoreType(), "jceks"))
@@ -108,37 +101,28 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
         }
 
         // PEM PubSecKeys
-        for (int i = 0; i < ann.pubSecKeys().length; i++)
-        {
+        for (int i = 0; i < ann.pubSecKeys().length; i++) {
             JwtPubSecKey psk = ann.pubSecKeys()[i];
             String algorithm = resolveString("PUBSECKEY_" + i + "_ALGORITHM", psk.algorithm(), "");
             String buffer = resolveString("PUBSECKEY_" + i + "_BUFFER", psk.buffer(), "");
             String path = resolveString("PUBSECKEY_" + i + "_PATH", psk.path(), "");
             String id = resolveString("PUBSECKEY_" + i + "_ID", psk.id(), "");
 
-            if (!algorithm.isBlank())
-            {
+            if (!algorithm.isBlank()) {
                 var keyOpts = new PubSecKeyOptions().setAlgorithm(algorithm);
 
-                if (!id.isBlank())
-                {
+                if (!id.isBlank()) {
                     keyOpts.setId(id);
                 }
 
-                if (!buffer.isBlank())
-                {
+                if (!buffer.isBlank()) {
                     keyOpts.setBuffer(io.vertx.core.buffer.Buffer.buffer(buffer));
-                }
-                else if (!path.isBlank())
-                {
-                    try
-                    {
+                } else if (!path.isBlank()) {
+                    try {
                         var fileContent = vertx.fileSystem().readFileBlocking(path);
                         keyOpts.setBuffer(fileContent);
                         log.info("JWT: Loaded PEM key from file: {}", path);
-                    }
-                    catch (Exception e)
-                    {
+                    } catch (Exception e) {
                         log.error("JWT: Failed to load PEM key from file: {}", path, e);
                     }
                 }
@@ -149,11 +133,9 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
         }
 
         // Inline JWK keys
-        for (int i = 0; i < ann.jwks().length; i++)
-        {
+        for (int i = 0; i < ann.jwks().length; i++) {
             String jwkStr = resolveString("JWK_" + i, ann.jwks()[i], "");
-            if (!jwkStr.isBlank())
-            {
+            if (!jwkStr.isBlank()) {
                 opts.addJwk(new JsonObject(jwkStr));
                 log.info("JWT JWK[{}] loaded", i);
             }
@@ -172,20 +154,22 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
         }
 
         String issuer = resolveString("ISSUER", ann.issuer(), "");
-        if (!issuer.isBlank())
-        {
+        if (!issuer.isBlank()) {
             jwtOpts.setIssuer(issuer);
         }
 
         String subject = resolveString("SUBJECT", ann.subject(), "");
-        if (!subject.isBlank())
-        {
+        if (!subject.isBlank()) {
             jwtOpts.setSubject(subject);
         }
 
-        int leeway = Integer.parseInt(env("LEEWAY", String.valueOf(ann.leeway() < 0 ? com.guicedee.vertx.auth.VertxAuthPreStartup.resolveLeeway() : ann.leeway())));
-        if (leeway > 0)
-        {
+        int leeway = Integer.parseInt(env(
+                "LEEWAY",
+                String.valueOf(
+                        ann.leeway() < 0
+                                ? com.guicedee.vertx.auth.VertxAuthPreStartup.resolveLeeway()
+                                : ann.leeway())));
+        if (leeway > 0) {
             jwtOpts.setLeeway(leeway);
         }
 
@@ -193,8 +177,7 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
         jwtOpts.setIgnoreExpiration(ignoreExp);
 
         int expiresIn = Integer.parseInt(env("EXPIRES_IN_SECONDS", String.valueOf(ann.expiresInSeconds())));
-        if (expiresIn > 0)
-        {
+        if (expiresIn > 0) {
             jwtOpts.setExpiresInSeconds(expiresIn);
         }
 
@@ -208,38 +191,30 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider
 
     // ── Annotation discovery ────────────────────────────
 
-    private JwtAuthOptions discoverJwtAuthOptions(ScanResult scanResult)
-    {
+    private JwtAuthOptions discoverJwtAuthOptions(ScanResult scanResult) {
         return Discovery.singleAnnotation(JwtAuthOptions.class).orElse(null);
     }
 
     // ── Env / placeholder helpers ───────────────────────
 
-    static String env(String property, String defaultValue)
-    {
+    static String env(String property, String defaultValue) {
         return Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_JWT_" + property, defaultValue);
     }
 
-    private static String resolveString(String envKey, String annotationValue, String fallback)
-    {
+    private static String resolveString(String envKey, String annotationValue, String fallback) {
         return env(envKey, annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
     }
 
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset()
-    {
+    public static void reset() {
         jwtAuth = null;
         jwtAuthOptions = null;
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return 90; // slightly before OAuth2 (100)
     }
 }
-
-
-

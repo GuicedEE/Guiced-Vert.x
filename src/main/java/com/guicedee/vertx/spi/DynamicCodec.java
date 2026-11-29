@@ -20,10 +20,10 @@ import java.lang.reflect.Type;
  */
 @Log4j2
 public class DynamicCodec<T> implements MessageCodec<T, T> {
-    
+
     private final Type type;
     private final String codecName;
-    
+
     /**
      * Creates a new dynamic codec for the given raw class.
      *
@@ -46,7 +46,6 @@ public class DynamicCodec<T> implements MessageCodec<T, T> {
         log.trace("Created dynamic codec for type {} with name {}", type.getTypeName(), codecName);
     }
 
-    
     @Override
     public void encodeToWire(Buffer buffer, T object) {
         try {

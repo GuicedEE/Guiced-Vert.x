@@ -36,8 +36,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface OAuth2Options
-{
+public @interface OAuth2Options {
     // ── Client Credentials ──────────────────────────────
 
     /**
@@ -202,4 +201,3 @@ public @interface OAuth2Options
      */
     int readTimeout() default 0;
 }
-

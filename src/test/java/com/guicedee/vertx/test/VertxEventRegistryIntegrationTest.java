@@ -35,12 +35,16 @@ public class VertxEventRegistryIntegrationTest {
     public void beforeAll() {
         // Boot Vert.x and auto-register consumers per VertXPreStartup
         LogUtils.addHighlightedConsoleLogger(Level.DEBUG);
-        IGuiceContext.instance().getConfig().setFieldScanning(true).setClasspathScanning(true).setAnnotationScanning(true).setIgnoreClassVisibility(true);
+        IGuiceContext.instance()
+                .getConfig()
+                .setFieldScanning(true)
+                .setClasspathScanning(true)
+                .setAnnotationScanning(true)
+                .setIgnoreClassVisibility(true);
         IGuiceContext.instance().inject();
         vertx = VertXPreStartup.getVertx();
         assertNotNull(vertx, "Vertx must be initialized for tests");
     }
-
 
     @Test
     public void testSendRequestReply_UsesWorkerDispatch() throws Exception {
@@ -88,20 +92,14 @@ public class VertxEventRegistryIntegrationTest {
 
     // --- Test consumer definitions below ---
 
-    @VertxEventDefinition(
-            value = "test.send.reply",
-            options = @VertxEventOptions(localOnly = true, worker = true)
-    )
+    @VertxEventDefinition(value = "test.send.reply", options = @VertxEventOptions(localOnly = true, worker = true))
     public static class SendReplyConsumer {
         public String consume(Message<String> message) {
             return "ACK:" + message.body();
         }
     }
 
-    @VertxEventDefinition(
-            value = "test.publish.headers",
-            options = @VertxEventOptions(localOnly = true, worker = true)
-    )
+    @VertxEventDefinition(value = "test.publish.headers", options = @VertxEventOptions(localOnly = true, worker = true))
     public static class PublishHeadersConsumer {
         public void consume(Message<String> message) {
             lastPublishedMessage.set(message.body());
@@ -112,27 +110,93 @@ public class VertxEventRegistryIntegrationTest {
     // Minimal VertxEventDefinition factory for publishers used in tests
     private static VertxEventDefinition def(String address) {
         return new VertxEventDefinition() {
-            @Override public String value() { return address; }
-            @Override public VertxEventOptions options() { return new DefaultOptions(); }
-            @Override public Class<? extends java.lang.annotation.Annotation> annotationType() { return VertxEventDefinition.class; }
+            @Override
+            public String value() {
+                return address;
+            }
+
+            @Override
+            public VertxEventOptions options() {
+                return new DefaultOptions();
+            }
+
+            @Override
+            public Class<? extends java.lang.annotation.Annotation> annotationType() {
+                return VertxEventDefinition.class;
+            }
         };
     }
 
     // Default options for test publishers (values not used by publisher methods)
     private static class DefaultOptions implements VertxEventOptions {
-        @Override public boolean localOnly() { return false; }
-        @Override public boolean autobind() { return true; }
-        @Override public int consumerCount() { return 1; }
-        @Override public boolean worker() { return false; }
-        @Override public String workerPool() { return ""; }
-        @Override public int workerPoolSize() { return 0; }
-        @Override public int instances() { return 0; }
-        @Override public String orderedByHeader() { return ""; }
-        @Override public int maxBufferedMessages() { return 0; }
-        @Override public int resumeAtMessages() { return 0; }
-        @Override public int batchWindowMs() { return 0; }
-        @Override public int batchMax() { return 0; }
-        @Override public long timeoutMs() { return 0; }
-        @Override public Class<? extends java.lang.annotation.Annotation> annotationType() { return VertxEventOptions.class; }
+        @Override
+        public boolean localOnly() {
+            return false;
+        }
+
+        @Override
+        public boolean autobind() {
+            return true;
+        }
+
+        @Override
+        public int consumerCount() {
+            return 1;
+        }
+
+        @Override
+        public boolean worker() {
+            return false;
+        }
+
+        @Override
+        public String workerPool() {
+            return "";
+        }
+
+        @Override
+        public int workerPoolSize() {
+            return 0;
+        }
+
+        @Override
+        public int instances() {
+            return 0;
+        }
+
+        @Override
+        public String orderedByHeader() {
+            return "";
+        }
+
+        @Override
+        public int maxBufferedMessages() {
+            return 0;
+        }
+
+        @Override
+        public int resumeAtMessages() {
+            return 0;
+        }
+
+        @Override
+        public int batchWindowMs() {
+            return 0;
+        }
+
+        @Override
+        public int batchMax() {
+            return 0;
+        }
+
+        @Override
+        public long timeoutMs() {
+            return 0;
+        }
+
+        @Override
+        public Class<? extends java.lang.annotation.Annotation> annotationType() {
+            return VertxEventOptions.class;
+        }
     }
 }

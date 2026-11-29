@@ -43,8 +43,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface JwtAuthOptions
-{
+public @interface JwtAuthOptions {
     // ── KeyStore Configuration ───────────────────────────
 
     /**
@@ -145,6 +144,3 @@ public @interface JwtAuthOptions
      */
     JwtAuthorizationType authorizationType() default JwtAuthorizationType.JWT;
 }
-
-
-

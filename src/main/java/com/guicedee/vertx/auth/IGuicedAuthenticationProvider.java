@@ -14,8 +14,7 @@ import io.vertx.ext.auth.authentication.AuthenticationProvider;
  * provides IGuicedAuthenticationProvider with MyAuthProvider;
  * </pre>
  */
-public interface IGuicedAuthenticationProvider extends IDefaultService<IGuicedAuthenticationProvider>
-{
+public interface IGuicedAuthenticationProvider extends IDefaultService<IGuicedAuthenticationProvider> {
     /**
      * Creates or returns the authentication provider.
      *
@@ -23,4 +22,3 @@ public interface IGuicedAuthenticationProvider extends IDefaultService<IGuicedAu
      */
     AuthenticationProvider getAuthenticationProvider();
 }
-

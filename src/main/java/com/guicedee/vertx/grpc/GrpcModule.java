@@ -42,8 +42,7 @@ import java.util.ServiceLoader;
  * }</pre>
  */
 @Log4j2
-public abstract class GrpcModule<J extends GrpcModule<J>>
-        extends AbstractModule
+public abstract class GrpcModule<J extends GrpcModule<J>> extends AbstractModule
         implements IGuiceModule<J>, IGuicePreDestroy<J> {
 
     private final List<HttpServer> httpServers = new ArrayList<>();
@@ -63,7 +62,9 @@ public abstract class GrpcModule<J extends GrpcModule<J>>
         if (info != null) {
             configureConnection(info);
         } else {
-            log.debug("No programmatic GrpcConnectionInfo provided from {}", getClass().getName());
+            log.debug(
+                    "No programmatic GrpcConnectionInfo provided from {}",
+                    getClass().getName());
         }
 
         // Also configure any annotation-discovered connections
@@ -92,8 +93,7 @@ public abstract class GrpcModule<J extends GrpcModule<J>>
     }
 
     private void configureConnection(GrpcConnectionInfo info) {
-        log.info("📡 Configuring gRPC module '{}' — {}:{}",
-                info.getName(), info.getHost(), info.getPort());
+        log.info("📡 Configuring gRPC module '{}' — {}:{}", info.getName(), info.getHost(), info.getPort());
 
         try {
             Vertx vertx = VertXPreStartup.getVertx();
@@ -112,23 +112,29 @@ public abstract class GrpcModule<J extends GrpcModule<J>>
             for (IGrpcServiceProvider provider : serviceProviders) {
                 try {
                     provider.registerServices(grpcServer);
-                    log.info("  ↳ gRPC services registered from: {}", provider.getClass().getSimpleName());
+                    log.info(
+                            "  ↳ gRPC services registered from: {}",
+                            provider.getClass().getSimpleName());
                 } catch (Exception e) {
-                    log.error("❌ Failed to register gRPC services from {}: {}",
-                            provider.getClass().getName(), e.getMessage(), e);
+                    log.error(
+                            "❌ Failed to register gRPC services from {}: {}",
+                            provider.getClass().getName(),
+                            e.getMessage(),
+                            e);
                 }
             }
 
             // Build HttpServerOptions for the gRPC server
-            HttpServerOptions httpOptions = new HttpServerOptions()
-                    .setPort(info.getPort())
-                    .setHost(info.getHost());
+            HttpServerOptions httpOptions =
+                    new HttpServerOptions().setPort(info.getPort()).setHost(info.getHost());
 
             // TLS configuration
             if (info.isTlsEnabled()) {
                 httpOptions.setSsl(true);
-                if (info.getTlsCertPath() != null && !info.getTlsCertPath().isBlank()
-                        && info.getTlsKeyPath() != null && !info.getTlsKeyPath().isBlank()) {
+                if (info.getTlsCertPath() != null
+                        && !info.getTlsCertPath().isBlank()
+                        && info.getTlsKeyPath() != null
+                        && !info.getTlsKeyPath().isBlank()) {
                     httpOptions.setKeyCertOptions(new PemKeyCertOptions()
                             .setCertPath(info.getTlsCertPath())
                             .setKeyPath(info.getTlsKeyPath()));
@@ -138,11 +144,12 @@ public abstract class GrpcModule<J extends GrpcModule<J>>
             // Create and start the HTTP server with gRPC handler
             HttpServer httpServer = vertx.createHttpServer(httpOptions);
             httpServer.requestHandler(grpcServer);
-            httpServer.listen()
-                    .onSuccess(s -> log.info("✅ gRPC server '{}' listening on {}:{}",
-                            info.getName(), info.getHost(), s.actualPort()))
-                    .onFailure(t -> log.error("❌ gRPC server '{}' failed to start: {}",
-                            info.getName(), t.getMessage(), t));
+            httpServer
+                    .listen()
+                    .onSuccess(s -> log.info(
+                            "✅ gRPC server '{}' listening on {}:{}", info.getName(), info.getHost(), s.actualPort()))
+                    .onFailure(t ->
+                            log.error("❌ gRPC server '{}' failed to start: {}", info.getName(), t.getMessage(), t));
             httpServers.add(httpServer);
 
             // Create a GrpcClient
@@ -151,14 +158,10 @@ public abstract class GrpcModule<J extends GrpcModule<J>>
             grpcClients.add(grpcClient);
 
             // Bind GrpcServer with @Named qualifier
-            bind(GrpcServer.class)
-                    .annotatedWith(Names.named(info.getName()))
-                    .toInstance(grpcServer);
+            bind(GrpcServer.class).annotatedWith(Names.named(info.getName())).toInstance(grpcServer);
 
             // Bind GrpcClient with @Named qualifier
-            bind(GrpcClient.class)
-                    .annotatedWith(Names.named(info.getName()))
-                    .toInstance(grpcClient);
+            bind(GrpcClient.class).annotatedWith(Names.named(info.getName())).toInstance(grpcClient);
 
             // If this is the default, also bind without @Named
             if (info.isDefaultConnection()) {
@@ -166,13 +169,13 @@ public abstract class GrpcModule<J extends GrpcModule<J>>
                 bind(GrpcClient.class).toInstance(grpcClient);
             }
 
-            log.info("✅ gRPC server & client bound as @Named(\"{}\"){}",
+            log.info(
+                    "✅ gRPC server & client bound as @Named(\"{}\"){}",
                     info.getName(),
                     info.isDefaultConnection() ? " [default]" : "");
 
         } catch (Throwable t) {
-            log.error("❌ Failed to create gRPC server/client for '{}': {}",
-                    info.getName(), t.getMessage(), t);
+            log.error("❌ Failed to create gRPC server/client for '{}': {}", info.getName(), t.getMessage(), t);
         }
     }
 
@@ -204,5 +207,3 @@ public abstract class GrpcModule<J extends GrpcModule<J>>
         return 62;
     }
 }
-
-

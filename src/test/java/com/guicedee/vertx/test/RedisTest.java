@@ -82,7 +82,8 @@ public class RedisTest {
     @Order(5)
     void testAnnotationEnvPlaceholderResolution() {
         // Test placeholder resolution
-        String resolved = RedisPreStartup.resolveEnvPlaceholders("redis://${REDIS_TEST_HOST:myhost}:${REDIS_TEST_PORT:9999}/0");
+        String resolved =
+                RedisPreStartup.resolveEnvPlaceholders("redis://${REDIS_TEST_HOST:myhost}:${REDIS_TEST_PORT:9999}/0");
         assertEquals("redis://myhost:9999/0", resolved);
         log.info("✅ Environment placeholder resolution works correctly");
     }
@@ -94,10 +95,8 @@ public class RedisTest {
             name = "annotated-cache",
             connectionString = "redis://localhost:6379/2",
             maxPoolSize = 12,
-            defaultConnection = false
-    )
-    static class AnnotatedRedisConfig {
-    }
+            defaultConnection = false)
+    static class AnnotatedRedisConfig {}
 
     /**
      * Test Redis module connecting to localhost (connection may fail but binding should succeed).
@@ -114,6 +113,3 @@ public class RedisTest {
         }
     }
 }
-
-
-

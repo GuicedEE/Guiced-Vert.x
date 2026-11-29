@@ -10,8 +10,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({})
-public @interface AuthKeyStore
-{
+public @interface AuthKeyStore {
     /**
      * @return Path to the keystore file.
      */
@@ -37,5 +36,3 @@ public @interface AuthKeyStore
      */
     String aliasPassword() default "";
 }
-
-

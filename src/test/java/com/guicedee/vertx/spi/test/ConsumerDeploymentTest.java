@@ -78,7 +78,8 @@ class ConsumerDeploymentTest {
     void eachSuppliedVerticleRegistersItsOwnConsumer() throws Exception {
         var method = Consumer.class.getMethod("consume");
         var definition = method.getAnnotation(VertxEventDefinition.class);
-        await(vertx.deployVerticle(() -> new EventConsumerVerticle(ADDRESS, definition, method, Consumer.class),
+        await(vertx.deployVerticle(
+                () -> new EventConsumerVerticle(ADDRESS, definition, method, Consumer.class),
                 new DeploymentOptions().setInstances(4)));
         assertEquals(4, receivingContexts().size(), "address deduplication must not suppress intentional instances");
     }
@@ -86,14 +87,18 @@ class ConsumerDeploymentTest {
     @Test
     void failedDeploymentPropagatesAndCanBeRetried() throws Exception {
         RuntimeException failure = new RuntimeException("deliberate deployment failure");
-        Vertx failingVertx = (Vertx) Proxy.newProxyInstance(Vertx.class.getClassLoader(), new Class<?>[]{Vertx.class},
-                (proxy, method, arguments) -> {
+        Vertx failingVertx = (Vertx) Proxy.newProxyInstance(
+                Vertx.class.getClassLoader(), new Class<?>[] {Vertx.class}, (proxy, method, arguments) -> {
                     if (method.getName().equals("deployVerticle")) return Future.failedFuture(failure);
                     throw new UnsupportedOperationException(method.getName());
                 });
         Promise<Void> ready = Promise.promise();
-        new VertxConsumersStartup().start(ready, failingVertx, new AbstractVerticle() {}, Consumer.class.getPackageName());
-        assertSame(failure, assertThrows(ExecutionException.class, () -> await(ready.future())).getCause());
+        new VertxConsumersStartup()
+                .start(ready, failingVertx, new AbstractVerticle() {}, Consumer.class.getPackageName());
+        assertSame(
+                failure,
+                assertThrows(ExecutionException.class, () -> await(ready.future()))
+                        .getCause());
         assertFalse(VertxEventRegistry.getRegisteredAddresses().contains(ADDRESS));
         await(vertx.deployVerticle(parent()));
         assertEquals(4, receivingContexts().size());
@@ -111,7 +116,8 @@ class ConsumerDeploymentTest {
     private Set<Integer> receivingContexts() throws Exception {
         Set<Integer> contexts = new HashSet<>();
         for (int i = 0; i < 12; i++) {
-            contexts.add(await(vertx.eventBus().<Integer>request(ADDRESS, "probe")).body());
+            contexts.add(
+                    await(vertx.eventBus().<Integer>request(ADDRESS, "probe")).body());
         }
         return contexts;
     }
@@ -122,6 +128,6 @@ class ConsumerDeploymentTest {
 
     public static class Consumer {
         @VertxEventDefinition(value = ADDRESS, options = @VertxEventOptions(instances = 4))
-        public void consume() { }
+        public void consume() {}
     }
 }

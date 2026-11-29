@@ -22,41 +22,33 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@code "Mapping <type> is not available without Jackson Databind on the classpath"}).
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-public class VertxJsonCodecTest
-{
+public class VertxJsonCodecTest {
     /**
      * A plain POJO — the kind of object that previously failed to serialize through
      * Vert.x's Jackson 2 core-only fallback codec.
      */
-    public static class Party
-    {
+    public static class Party {
         private String name;
         private int age;
         private boolean active;
 
-        public Party()
-        {
-        }
+        public Party() {}
 
-        public Party(String name, int age, boolean active)
-        {
+        public Party(String name, int age, boolean active) {
             this.name = name;
             this.age = age;
             this.active = active;
         }
 
-        public String getName()
-        {
+        public String getName() {
             return name;
         }
 
-        public int getAge()
-        {
+        public int getAge() {
             return age;
         }
 
-        public boolean isActive()
-        {
+        public boolean isActive() {
             return active;
         }
     }
@@ -66,10 +58,8 @@ public class VertxJsonCodecTest
      * so Vert.x can discover it.
      */
     @Test
-    public void factoryIsRegisteredViaServiceLoader()
-    {
-        boolean found = ServiceLoader.load(JsonFactory.class)
-                .stream()
+    public void factoryIsRegisteredViaServiceLoader() {
+        boolean found = ServiceLoader.load(JsonFactory.class).stream()
                 .anyMatch(p -> p.type().equals(GuicedVertxJsonFactory.class));
         assertTrue(found, "GuicedVertxJsonFactory should be registered as a JsonFactory service provider");
     }
@@ -79,8 +69,7 @@ public class VertxJsonCodecTest
      * is selected, and must expose the Guiced-backed codec.
      */
     @Test
-    public void factoryWinsSelectionAndExposesCodec()
-    {
+    public void factoryWinsSelectionAndExposesCodec() {
         GuicedVertxJsonFactory factory = new GuicedVertxJsonFactory();
         assertEquals(Integer.MIN_VALUE, factory.order(), "Factory must have the lowest order to be preferred");
         assertInstanceOf(GuicedVertxJsonCodec.class, factory.codec());
@@ -91,10 +80,9 @@ public class VertxJsonCodecTest
      * and Vert.x is not using its Jackson 2 fallback.
      */
     @Test
-    public void vertxUsesGuicedCodec()
-    {
-        assertInstanceOf(GuicedVertxJsonCodec.class, Json.CODEC,
-                "Vert.x Json.CODEC must be the Guiced Jackson 3 codec");
+    public void vertxUsesGuicedCodec() {
+        assertInstanceOf(
+                GuicedVertxJsonCodec.class, Json.CODEC, "Vert.x Json.CODEC must be the Guiced Jackson 3 codec");
     }
 
     /**
@@ -102,8 +90,7 @@ public class VertxJsonCodecTest
      * Previously this threw "Mapping ... is not available without Jackson Databind".
      */
     @Test
-    public void encodesPojoThroughVertxJson()
-    {
+    public void encodesPojoThroughVertxJson() {
         Party party = new Party("Alice", 30, true);
 
         String json = Json.encode(party);
@@ -120,8 +107,7 @@ public class VertxJsonCodecTest
      * Round-trips a POJO through Vert.x's encode/decode using the Guiced codec.
      */
     @Test
-    public void decodesPojoThroughVertxJson()
-    {
+    public void decodesPojoThroughVertxJson() {
         Party party = new Party("Bob", 42, false);
         String json = Json.encode(party);
 
@@ -137,8 +123,7 @@ public class VertxJsonCodecTest
      * {@code fromValue}; verify the full round-trip works for POJOs.
      */
     @Test
-    public void jsonObjectMapFromAndMapToRoundTrip()
-    {
+    public void jsonObjectMapFromAndMapToRoundTrip() {
         Party party = new Party("Carol", 25, true);
 
         JsonObject jsonObject = JsonObject.mapFrom(party);
@@ -157,8 +142,7 @@ public class VertxJsonCodecTest
      * Vert.x's own databind codec behaviour.
      */
     @Test
-    public void decodeToObjectAdaptsContainers()
-    {
+    public void decodeToObjectAdaptsContainers() {
         Object obj = Json.decodeValue("{\"a\":1}");
         assertInstanceOf(JsonObject.class, obj);
         assertEquals(1, ((JsonObject) obj).getInteger("a"));
@@ -173,8 +157,7 @@ public class VertxJsonCodecTest
      * {@link java.util.Map} to a POJO and a POJO to a {@link JsonObject}.
      */
     @Test
-    public void codecFromValueConvertsBothDirections()
-    {
+    public void codecFromValueConvertsBothDirections() {
         GuicedVertxJsonCodec codec = new GuicedVertxJsonCodec();
 
         JsonObject source = new JsonObject().put("name", "Dan").put("age", 18).put("active", false);
@@ -194,8 +177,7 @@ public class VertxJsonCodecTest
      * correctly via the registered {@code GuicedVertxJsonModule}.
      */
     @Test
-    public void encodesVertxContainerTypes()
-    {
+    public void encodesVertxContainerTypes() {
         JsonObject jsonObject = new JsonObject().put("k", "v").put("n", 7);
         String objJson = Json.encode(jsonObject);
         assertEquals(jsonObject, new JsonObject(objJson));
@@ -205,5 +187,3 @@ public class VertxJsonCodecTest
         assertEquals(jsonArray, new JsonArray(arrJson));
     }
 }
-
-

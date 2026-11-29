@@ -21,50 +21,47 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Tests for the ABAC (Attribute-Based Access Control) authorization provider.
  */
-class AbacAuthTest
-{
+class AbacAuthTest {
     private static Vertx vertx;
     private static JWTAuth jwtAuth;
 
     @BeforeAll
-    static void setUp()
-    {
+    static void setUp() {
         vertx = Vertx.vertx();
-        jwtAuth = JWTAuth.create(vertx, new JWTAuthOptions()
-                .setKeyStore(new KeyStoreOptions()
-                        .setPath("src/test/resources/test-keystore.jceks")
-                        .setType("jceks")
-                        .setPassword("secret")));
+        jwtAuth = JWTAuth.create(
+                vertx,
+                new JWTAuthOptions()
+                        .setKeyStore(new KeyStoreOptions()
+                                .setPath("src/test/resources/test-keystore.jceks")
+                                .setType("jceks")
+                                .setPassword("secret")));
     }
 
     @AfterAll
-    static void tearDown()
-    {
-        if (vertx != null)
-        {
+    static void tearDown() {
+        if (vertx != null) {
             vertx.close().toCompletionStage().toCompletableFuture().join();
         }
     }
 
-    private static User createUser(JsonObject claims)
-    {
-        String token = jwtAuth.generateToken(claims,
-                new JWTOptions().setAlgorithm("HS256").setExpiresInSeconds(300));
+    private static User createUser(JsonObject claims) {
+        String token = jwtAuth.generateToken(
+                claims, new JWTOptions().setAlgorithm("HS256").setExpiresInSeconds(300));
         return jwtAuth.authenticate(new TokenCredentials(token))
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
     }
 
     @Test
-    void policyFromJson()
-    {
+    void policyFromJson() {
         var policyJson = new JsonObject()
                 .put("name", "MFA DELETE")
-                .put("attributes", new JsonObject()
-                        .put("/principal/amr", new JsonObject().put("eq", "mfa")))
-                .put("authorizations", new JsonArray()
-                        .add(new JsonObject()
-                                .put("type", "wildcard")
-                                .put("permission", "web:DELETE")));
+                .put("attributes", new JsonObject().put("/principal/amr", new JsonObject().put("eq", "mfa")))
+                .put(
+                        "authorizations",
+                        new JsonArray()
+                                .add(new JsonObject().put("type", "wildcard").put("permission", "web:DELETE")));
 
         Policy policy = new Policy(policyJson);
         assertEquals("MFA DELETE", policy.getName());
@@ -75,87 +72,87 @@ class AbacAuthTest
     }
 
     @Test
-    void policyMatchesUserAttributes()
-    {
+    void policyMatchesUserAttributes() {
         var provider = PolicyBasedAuthorizationProvider.create();
 
         provider.addPolicy(new Policy(new JsonObject()
                 .put("name", "Admin policy")
-                .put("attributes", new JsonObject()
-                        .put("/principal/role", new JsonObject().put("eq", "admin")))
-                .put("authorizations", new JsonArray()
-                        .add(new JsonObject()
-                                .put("type", "wildcard")
-                                .put("permission", "admin:*")))));
+                .put("attributes", new JsonObject().put("/principal/role", new JsonObject().put("eq", "admin")))
+                .put(
+                        "authorizations",
+                        new JsonArray()
+                                .add(new JsonObject().put("type", "wildcard").put("permission", "admin:*")))));
 
         var user = createUser(new JsonObject().put("sub", "admin-user").put("role", "admin"));
 
         provider.getAuthorizations(user)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertTrue(WildcardPermissionBasedAuthorization.create("admin:read").match(user));
         assertTrue(WildcardPermissionBasedAuthorization.create("admin:write").match(user));
     }
 
     @Test
-    void policyDoesNotMatchWrongAttributes()
-    {
+    void policyDoesNotMatchWrongAttributes() {
         var provider = PolicyBasedAuthorizationProvider.create();
 
         provider.addPolicy(new Policy(new JsonObject()
                 .put("name", "Admin only")
-                .put("attributes", new JsonObject()
-                        .put("/principal/role", new JsonObject().put("eq", "admin")))
-                .put("authorizations", new JsonArray()
-                        .add(new JsonObject()
-                                .put("type", "permission")
-                                .put("permission", "secret:access")))));
+                .put("attributes", new JsonObject().put("/principal/role", new JsonObject().put("eq", "admin")))
+                .put(
+                        "authorizations",
+                        new JsonArray()
+                                .add(new JsonObject().put("type", "permission").put("permission", "secret:access")))));
 
         var user = createUser(new JsonObject().put("sub", "viewer-user").put("role", "viewer"));
 
         provider.getAuthorizations(user)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertFalse(PermissionBasedAuthorization.create("secret:access").match(user));
     }
 
     @Test
-    void multiplePoliciesAccumulate()
-    {
+    void multiplePoliciesAccumulate() {
         var provider = PolicyBasedAuthorizationProvider.create();
 
         provider.addPolicy(new Policy(new JsonObject()
                 .put("name", "Read policy")
-                .put("authorizations", new JsonArray()
-                        .add(new JsonObject()
-                                .put("type", "permission")
-                                .put("permission", "data:read")))));
+                .put(
+                        "authorizations",
+                        new JsonArray()
+                                .add(new JsonObject().put("type", "permission").put("permission", "data:read")))));
 
         provider.addPolicy(new Policy(new JsonObject()
                 .put("name", "Write policy")
-                .put("authorizations", new JsonArray()
-                        .add(new JsonObject()
-                                .put("type", "permission")
-                                .put("permission", "data:write")))));
+                .put(
+                        "authorizations",
+                        new JsonArray()
+                                .add(new JsonObject().put("type", "permission").put("permission", "data:write")))));
 
         var user = createUser(new JsonObject().put("sub", "rw-user"));
 
         provider.getAuthorizations(user)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertTrue(PermissionBasedAuthorization.create("data:read").match(user));
         assertTrue(PermissionBasedAuthorization.create("data:write").match(user));
     }
 
     @Test
-    void programmaticPolicyWithCustomAttribute()
-    {
+    void programmaticPolicyWithCustomAttribute() {
         var provider = PolicyBasedAuthorizationProvider.create();
 
         var policy = new Policy()
                 .setName("Custom attribute policy")
-                .addAttribute(Attribute.create(user ->
-                        "localhost".equals(user.principal().getString("origin"))))
+                .addAttribute(Attribute.create(
+                        user -> "localhost".equals(user.principal().getString("origin"))))
                 .addAuthorization(PermissionBasedAuthorization.create("local:access"));
 
         provider.addPolicy(policy);
@@ -164,7 +161,9 @@ class AbacAuthTest
         var localUser = createUser(new JsonObject().put("sub", "local").put("origin", "localhost"));
 
         provider.getAuthorizations(localUser)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertTrue(PermissionBasedAuthorization.create("local:access").match(localUser));
 
@@ -172,14 +171,15 @@ class AbacAuthTest
         var remoteUser = createUser(new JsonObject().put("sub", "remote").put("origin", "remote-host"));
 
         provider.getAuthorizations(remoteUser)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertFalse(PermissionBasedAuthorization.create("local:access").match(remoteUser));
     }
 
     @Test
-    void policyToJsonRoundTrip()
-    {
+    void policyToJsonRoundTrip() {
         var original = new Policy()
                 .setName("Roundtrip test")
                 .addAttribute(Attribute.eq("/principal/status", "active"))
@@ -197,22 +197,23 @@ class AbacAuthTest
     }
 
     @Test
-    void clearRemovesPolicies()
-    {
+    void clearRemovesPolicies() {
         var provider = PolicyBasedAuthorizationProvider.create();
 
         provider.addPolicy(new Policy(new JsonObject()
                 .put("name", "Temp")
-                .put("authorizations", new JsonArray()
-                        .add(new JsonObject()
-                                .put("type", "permission")
-                                .put("permission", "temp:access")))));
+                .put(
+                        "authorizations",
+                        new JsonArray()
+                                .add(new JsonObject().put("type", "permission").put("permission", "temp:access")))));
 
         provider.clear();
 
         var user = createUser(new JsonObject().put("sub", "cleared"));
         provider.getAuthorizations(user)
-                .toCompletionStage().toCompletableFuture().join();
+                .toCompletionStage()
+                .toCompletableFuture()
+                .join();
 
         assertFalse(PermissionBasedAuthorization.create("temp:access").match(user));
     }

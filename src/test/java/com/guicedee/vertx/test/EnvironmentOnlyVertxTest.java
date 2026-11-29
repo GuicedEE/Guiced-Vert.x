@@ -11,9 +11,11 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EnvironmentOnlyVertxTest {
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
-    @Test void configuresPoolsWithoutAnnotationsAndPreservesPrecedence() throws Exception {
+    @Test
+    void configuresPoolsWithoutAnnotationsAndPreservesPrecedence() throws Exception {
         Properties original = (Properties) System.getProperties().clone();
         var startup = new VertXPreStartup();
         try {
@@ -26,13 +28,15 @@ class EnvironmentOnlyVertxTest {
             Environment.reloadDotEnv();
             System.setProperty("VERTX_EVENT_LOOP_POOL_SIZE", "3");
             EnvironmentOptionsObserver.observed = null;
-            for (var future : startup.onStartup()) future.toCompletionStage().toCompletableFuture().get(15, TimeUnit.SECONDS);
+            for (var future : startup.onStartup())
+                future.toCompletionStage().toCompletableFuture().get(15, TimeUnit.SECONDS);
             assertNotNull(EnvironmentOptionsObserver.observed);
             assertEquals(3, EnvironmentOptionsObserver.observed.getEventLoopPoolSize());
             assertEquals(7, EnvironmentOptionsObserver.observed.getWorkerPoolSize());
         } finally {
-            try { startup.onDestroy(); }
-            finally {
+            try {
+                startup.onDestroy();
+            } finally {
                 System.setProperties(original);
                 Environment.reloadDotEnv();
             }

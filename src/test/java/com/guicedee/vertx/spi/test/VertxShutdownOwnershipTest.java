@@ -26,18 +26,25 @@ class VertxShutdownOwnershipTest {
     private IGuicePreDestroy<?> registeredHook() {
         return java.util.ServiceLoader.load(IGuicePreDestroy.class).stream()
                 .filter(provider -> provider.type() == VertXPostStartup.class)
-                .findFirst().orElseThrow().get();
+                .findFirst()
+                .orElseThrow()
+                .get();
     }
 
-    @BeforeEach void initialize() throws Exception {
+    @BeforeEach
+    void initialize() throws Exception {
         resetOwner();
         Class.forName("com.guicedee.client.scopes.CallScoper");
     }
 
-    @AfterEach void cleanup() throws Exception {
+    @AfterEach
+    void cleanup() throws Exception {
         try {
-            if (runtime != null) runtime.close().toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
-        } finally { resetOwner(); }
+            if (runtime != null)
+                runtime.close().toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
+        } finally {
+            resetOwner();
+        }
     }
 
     private static void set(String name, Object value) throws Exception {
@@ -50,23 +57,36 @@ class VertxShutdownOwnershipTest {
         for (String field : List.of("vertx", "starting", "closing", "resourceClosing")) set(field, null);
     }
 
-    @Test void startupAndShutdownUseDifferentPriorities() {
+    @Test
+    void startupAndShutdownUseDifferentPriorities() {
         var owner = new VertXPreStartup();
         assertTrue(owner.sortOrder() < 0);
         assertEquals(Integer.MAX_VALUE - 200, owner.shutdownSortOrder());
         assertEquals(Integer.MAX_VALUE - 200, registeredHook().shutdownSortOrder());
     }
 
-    @Test void pendingStartupIsAwaitedAndItsLateRuntimeIsClosedExactlyOnce() throws Exception {
+    @Test
+    void pendingStartupIsAwaitedAndItsLateRuntimeIsClosedExactlyOnce() throws Exception {
         runtime = Vertx.vertx();
         var stops = new AtomicInteger();
         runtime.deployVerticle(new AbstractVerticle() {
-            @Override public void stop(Promise<Void> completion) {
-                runtime.setTimer(100, ignored -> { stops.incrementAndGet(); completion.complete(); });
-            }
-        }).toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
-        var listener = runtime.createHttpServer().requestHandler(request -> request.response().end())
-                .listen(0, "127.0.0.1").toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS);
+                    @Override
+                    public void stop(Promise<Void> completion) {
+                        runtime.setTimer(100, ignored -> {
+                            stops.incrementAndGet();
+                            completion.complete();
+                        });
+                    }
+                })
+                .toCompletionStage()
+                .toCompletableFuture()
+                .get(5, TimeUnit.SECONDS);
+        var listener = runtime.createHttpServer()
+                .requestHandler(request -> request.response().end())
+                .listen(0, "127.0.0.1")
+                .toCompletionStage()
+                .toCompletableFuture()
+                .get(5, TimeUnit.SECONDS);
         int port = listener.actualPort();
         var pending = Promise.<Vertx>promise();
         set("starting", pending.future());
@@ -80,15 +100,18 @@ class VertxShutdownOwnershipTest {
         assertEquals(1, stops.get());
         assertThrows(IllegalStateException.class, VertXPreStartup::getVertx);
         try (var socket = new Socket()) {
-            assertThrows(java.io.IOException.class, () -> socket.connect(new InetSocketAddress("127.0.0.1", port), 500));
+            assertThrows(
+                    java.io.IOException.class, () -> socket.connect(new InetSocketAddress("127.0.0.1", port), 500));
         }
     }
 
-    @Test void startupCleanupFailureIsNotConvertedIntoSuccessfulShutdown() throws Exception {
+    @Test
+    void startupCleanupFailureIsNotConvertedIntoSuccessfulShutdown() throws Exception {
         set("starting", Future.failedFuture("fixture-start-failure"));
         set("resourceClosing", Future.failedFuture("fixture-cleanup-failure"));
         var closed = VertXPreStartup.closeVertx();
-        var failure = assertThrows(ExecutionException.class,
+        var failure = assertThrows(
+                ExecutionException.class,
                 () -> closed.toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS));
         assertEquals("fixture-cleanup-failure", failure.getCause().getMessage());
         assertSame(closed, VertXPreStartup.closeVertx());

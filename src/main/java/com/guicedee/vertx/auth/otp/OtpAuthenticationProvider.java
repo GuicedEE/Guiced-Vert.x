@@ -36,14 +36,12 @@ import java.util.Set;
  * </ul>
  */
 @Log4j2
-public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider
-{
+public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider {
     /**
      * Default Constructor for OtpAuthenticationProvider
      */
-    public OtpAuthenticationProvider()
-    {
-        //No config required
+    public OtpAuthenticationProvider() {
+        // No config required
     }
 
     @Getter
@@ -53,36 +51,32 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider
     private static OtpAuthOptions otpAuthOptions;
 
     @Override
-    public AuthenticationProvider getAuthenticationProvider()
-    {
+    public AuthenticationProvider getAuthenticationProvider() {
         ScanResult scanResult = Discovery.scanResult();
         otpAuthOptions = discoverOtpAuthOptions(scanResult);
 
-        if (otpAuthOptions == null)
-        {
+        if (otpAuthOptions == null) {
             log.debug("No @OtpAuthOptions annotation found — OTP provider not activated");
             return null;
         }
 
         // Discover the authenticator service SPI
         IOtpAuthenticatorService authService = discoverAuthenticatorService();
-        if (authService == null)
-        {
-            log.error("@OtpAuthOptions found but no IOtpAuthenticatorService SPI registered — " +
-                    "OTP provider cannot function without authenticator fetch/update callbacks");
+        if (authService == null) {
+            log.error("@OtpAuthOptions found but no IOtpAuthenticatorService SPI registered — "
+                    + "OTP provider cannot function without authenticator fetch/update callbacks");
             return null;
         }
 
-        try
-        {
+        try {
             OtpType type = OtpType.valueOf(env("TYPE", otpAuthOptions.type().name()));
-            int passwordLength = Integer.parseInt(env("PASSWORD_LENGTH", String.valueOf(otpAuthOptions.passwordLength())));
-            int authAttemptsLimit = Integer.parseInt(env("AUTH_ATTEMPTS_LIMIT", String.valueOf(otpAuthOptions.authAttemptsLimit())));
+            int passwordLength =
+                    Integer.parseInt(env("PASSWORD_LENGTH", String.valueOf(otpAuthOptions.passwordLength())));
+            int authAttemptsLimit =
+                    Integer.parseInt(env("AUTH_ATTEMPTS_LIMIT", String.valueOf(otpAuthOptions.authAttemptsLimit())));
 
-            otpAuth = switch (type)
-            {
-                case TOTP ->
-                {
+            otpAuth = switch (type) {
+                case TOTP -> {
                     int period = Integer.parseInt(env("PERIOD", String.valueOf(otpAuthOptions.period())));
                     var opts = new io.vertx.ext.auth.otp.totp.TotpAuthOptions()
                             .setPasswordLength(passwordLength)
@@ -91,13 +85,16 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider
                     var totp = io.vertx.ext.auth.otp.totp.TotpAuth.create(opts);
                     totp.authenticatorFetcher(authService.authenticatorFetcher());
                     totp.authenticatorUpdater(authService.authenticatorUpdater());
-                    log.info("TOTP authentication provider created: passwordLength={}, period={}s, attemptsLimit={}",
-                            passwordLength, period, authAttemptsLimit);
+                    log.info(
+                            "TOTP authentication provider created: passwordLength={}, period={}s, attemptsLimit={}",
+                            passwordLength,
+                            period,
+                            authAttemptsLimit);
                     yield totp;
                 }
-                case HOTP ->
-                {
-                    int lookAheadWindow = Integer.parseInt(env("LOOK_AHEAD_WINDOW", String.valueOf(otpAuthOptions.lookAheadWindow())));
+                case HOTP -> {
+                    int lookAheadWindow = Integer.parseInt(
+                            env("LOOK_AHEAD_WINDOW", String.valueOf(otpAuthOptions.lookAheadWindow())));
                     long counter = Long.parseLong(env("COUNTER", String.valueOf(otpAuthOptions.counter())));
                     var opts = new io.vertx.ext.auth.otp.hotp.HotpAuthOptions()
                             .setPasswordLength(passwordLength)
@@ -107,16 +104,18 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider
                     var hotp = io.vertx.ext.auth.otp.hotp.HotpAuth.create(opts);
                     hotp.authenticatorFetcher(authService.authenticatorFetcher());
                     hotp.authenticatorUpdater(authService.authenticatorUpdater());
-                    log.info("HOTP authentication provider created: passwordLength={}, lookAheadWindow={}, counter={}, attemptsLimit={}",
-                            passwordLength, lookAheadWindow, counter, authAttemptsLimit);
+                    log.info(
+                            "HOTP authentication provider created: passwordLength={}, lookAheadWindow={}, counter={}, attemptsLimit={}",
+                            passwordLength,
+                            lookAheadWindow,
+                            counter,
+                            authAttemptsLimit);
                     yield hotp;
                 }
             };
 
             return otpAuth;
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             log.error("Failed to create OTP authentication provider", e);
             return null;
         }
@@ -124,12 +123,10 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider
 
     // ── SPI discovery ───────────────────────────────────
 
-    private IOtpAuthenticatorService discoverAuthenticatorService()
-    {
+    private IOtpAuthenticatorService discoverAuthenticatorService() {
         Set<IOtpAuthenticatorService> services = IGuiceContext.instance()
                 .getLoader(IOtpAuthenticatorService.class, true, ServiceLoader.load(IOtpAuthenticatorService.class));
-        if (services.isEmpty())
-        {
+        if (services.isEmpty()) {
             return null;
         }
         IOtpAuthenticatorService service = services.iterator().next();
@@ -139,31 +136,26 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider
 
     // ── Annotation discovery ────────────────────────────
 
-    private OtpAuthOptions discoverOtpAuthOptions(ScanResult scanResult)
-    {
+    private OtpAuthOptions discoverOtpAuthOptions(ScanResult scanResult) {
         return Discovery.singleAnnotation(OtpAuthOptions.class).orElse(null);
     }
 
     // ── Env helpers ─────────────────────────────────────
 
-    static String env(String property, String defaultValue)
-    {
+    static String env(String property, String defaultValue) {
         return Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_OTP_" + property, defaultValue);
     }
 
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset()
-    {
+    public static void reset() {
         otpAuth = null;
         otpAuthOptions = null;
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return 110;
     }
 }
-

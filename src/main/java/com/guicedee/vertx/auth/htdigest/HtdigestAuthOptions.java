@@ -24,11 +24,9 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface HtdigestAuthOptions
-{
+public @interface HtdigestAuthOptions {
     /**
      * @return Path to the .htdigest file. Default {@code ".htdigest"} (project root).
      */
     String path() default ".htdigest";
 }
-

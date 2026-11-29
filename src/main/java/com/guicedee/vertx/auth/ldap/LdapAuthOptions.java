@@ -25,8 +25,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface LdapAuthOptions
-{
+public @interface LdapAuthOptions {
     /**
      * @return The LDAP server URL. Must start with {@code ldap://} and include a port.
      *         Example: {@code ldap://myldapserver.mycompany.com:10389}
@@ -51,4 +50,3 @@ public @interface LdapAuthOptions
      */
     String referral() default "follow";
 }
-

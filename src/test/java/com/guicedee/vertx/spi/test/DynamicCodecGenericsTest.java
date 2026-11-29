@@ -30,9 +30,12 @@ public class DynamicCodecGenericsTest {
 
     @BeforeAll
     public void setUp() {
-        IGuiceContext.instance().getConfig()
-                .setFieldScanning(true).setClasspathScanning(true)
-                .setAnnotationScanning(true).setIgnoreClassVisibility(true);
+        IGuiceContext.instance()
+                .getConfig()
+                .setFieldScanning(true)
+                .setClasspathScanning(true)
+                .setAnnotationScanning(true)
+                .setIgnoreClassVisibility(true);
         IGuiceContext.instance().inject();
         vertx = VertXPreStartup.getVertx();
         assertNotNull(vertx, "Vertx must be initialized for tests");
@@ -79,8 +82,7 @@ public class DynamicCodecGenericsTest {
     public void codecPreservesNestedObjectsAndLists() {
         DynamicCodec<Nested> codec = new DynamicCodec<>(Nested.class, "nested");
 
-        Nested original = new Nested("n1", new Dto("primary", 9),
-                List.of(new Dto("x", 1), new Dto("y", 2)));
+        Nested original = new Nested("n1", new Dto("primary", 9), List.of(new Dto("x", 1), new Dto("y", 2)));
 
         Buffer buffer = Buffer.buffer();
         codec.encodeToWire(buffer, original);
@@ -122,8 +124,7 @@ public class DynamicCodecGenericsTest {
         private String name;
         private int value;
 
-        public Dto() {
-        }
+        public Dto() {}
 
         public Dto(String name, int value) {
             this.name = name;
@@ -155,8 +156,7 @@ public class DynamicCodecGenericsTest {
         private Dto primary;
         private List<Dto> items;
 
-        public Nested() {
-        }
+        public Nested() {}
 
         public Nested(String id, Dto primary, List<Dto> items) {
             this.id = id;
@@ -189,4 +189,3 @@ public class DynamicCodecGenericsTest {
         }
     }
 }
-

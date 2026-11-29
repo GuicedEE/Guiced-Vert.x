@@ -39,8 +39,7 @@ import lombok.extern.log4j.Log4j2;
  * }</pre>
  */
 @Log4j2
-public abstract class ProxyModule<J extends ProxyModule<J>>
-        extends AbstractModule
+public abstract class ProxyModule<J extends ProxyModule<J>> extends AbstractModule
         implements IGuiceModule<J>, IGuicePreDestroy<J> {
 
     private HttpProxy httpProxy;
@@ -62,9 +61,13 @@ public abstract class ProxyModule<J extends ProxyModule<J>>
             return;
         }
 
-        log.info("🔀 Configuring HTTP Proxy module '{}' — {}:{} → {}:{}",
-                info.getName(), info.getProxyHost(), info.getProxyPort(),
-                info.getOriginHost(), info.getOriginPort());
+        log.info(
+                "🔀 Configuring HTTP Proxy module '{}' — {}:{} → {}:{}",
+                info.getName(),
+                info.getProxyHost(),
+                info.getProxyPort(),
+                info.getOriginHost(),
+                info.getOriginPort());
 
         try {
             Vertx vertx = VertXPreStartup.getVertx();
@@ -113,28 +116,37 @@ public abstract class ProxyModule<J extends ProxyModule<J>>
                         log.warn("⚠️ Class {} does not implement ProxyInterceptor", interceptorClass.getName());
                     }
                 } catch (Exception e) {
-                    log.error("❌ Failed to create WebSocket interceptor {}: {}", interceptorClass.getName(), e.getMessage(), e);
+                    log.error(
+                            "❌ Failed to create WebSocket interceptor {}: {}",
+                            interceptorClass.getName(),
+                            e.getMessage(),
+                            e);
                 }
             }
 
             // Create and start the proxy server
             proxyServer = vertx.createHttpServer();
             proxyServer.requestHandler(httpProxy);
-            proxyServer.listen(info.getProxyPort(), info.getProxyHost())
-                    .onSuccess(s -> log.info("✅ HTTP Proxy '{}' listening on {}:{}", info.getName(), info.getProxyHost(), s.actualPort()))
-                    .onFailure(t -> log.error("❌ HTTP Proxy '{}' failed to start: {}", info.getName(), t.getMessage(), t));
+            proxyServer
+                    .listen(info.getProxyPort(), info.getProxyHost())
+                    .onSuccess(s -> log.info(
+                            "✅ HTTP Proxy '{}' listening on {}:{}",
+                            info.getName(),
+                            info.getProxyHost(),
+                            s.actualPort()))
+                    .onFailure(
+                            t -> log.error("❌ HTTP Proxy '{}' failed to start: {}", info.getName(), t.getMessage(), t));
 
             // Bind HttpProxy with @Named qualifier
-            bind(HttpProxy.class)
-                    .annotatedWith(Names.named(info.getName()))
-                    .toInstance(httpProxy);
+            bind(HttpProxy.class).annotatedWith(Names.named(info.getName())).toInstance(httpProxy);
 
             // If this is the default, also bind without @Named
             if (info.isDefaultConnection()) {
                 bind(HttpProxy.class).toInstance(httpProxy);
             }
 
-            log.info("✅ HttpProxy bound as @Named(\"{}\"){}",
+            log.info(
+                    "✅ HttpProxy bound as @Named(\"{}\"){}",
                     info.getName(),
                     info.isDefaultConnection() ? " [default]" : "");
 
@@ -168,9 +180,3 @@ public abstract class ProxyModule<J extends ProxyModule<J>>
         return 60;
     }
 }
-
-
-
-
-
-

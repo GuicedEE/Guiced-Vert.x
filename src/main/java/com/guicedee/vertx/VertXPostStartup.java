@@ -9,24 +9,20 @@ import lombok.extern.log4j.Log4j2;
 @Getter
 @Singleton
 @Log4j2
-public class VertXPostStartup implements IGuicePreDestroy<VertXPostStartup>
-{
+public class VertXPostStartup implements IGuicePreDestroy<VertXPostStartup> {
 
     @Override
-    public void onDestroy()
-    {
+    public void onDestroy() {
         new VertXPreStartup().onDestroy();
     }
 
     @Override
-    public Integer shutdownSortOrder()
-    {
+    public Integer shutdownSortOrder() {
         return Integer.MAX_VALUE - 200;
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return Integer.MIN_VALUE + 50;
     }
 }

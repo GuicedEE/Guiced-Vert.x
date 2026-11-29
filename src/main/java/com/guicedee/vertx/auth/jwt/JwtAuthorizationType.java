@@ -3,8 +3,7 @@ package com.guicedee.vertx.auth.jwt;
 /**
  * Strategy for extracting authorization claims from JWT tokens.
  */
-public enum JwtAuthorizationType
-{
+public enum JwtAuthorizationType {
     /**
      * Uses {@link io.vertx.ext.auth.jwt.authorization.JWTAuthorization} with a configurable
      * {@link JwtAuthOptions#permissionsClaimKey()} (default {@code "permissions"}).
@@ -23,4 +22,3 @@ public enum JwtAuthorizationType
      */
     NONE
 }
-

@@ -10,8 +10,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({})
-public @interface OAuth2JwtOptions
-{
+public @interface OAuth2JwtOptions {
     /**
      * @return Expected audience claim. Empty = no audience check.
      */
@@ -34,4 +33,3 @@ public @interface OAuth2JwtOptions
      */
     boolean ignoreExpiration() default false;
 }
-

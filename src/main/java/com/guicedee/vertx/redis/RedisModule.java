@@ -40,8 +40,7 @@ import java.util.List;
  * }</pre>
  */
 @Log4j2
-public abstract class RedisModule<J extends RedisModule<J>>
-        extends AbstractModule
+public abstract class RedisModule<J extends RedisModule<J>> extends AbstractModule
         implements IGuiceModule<J>, IGuicePreDestroy<J> {
 
     private final List<Redis> redisClients = new ArrayList<>();
@@ -60,7 +59,9 @@ public abstract class RedisModule<J extends RedisModule<J>>
         if (info != null) {
             configureConnection(info);
         } else {
-            log.debug("No programmatic RedisConnectionInfo provided from {}", getClass().getName());
+            log.debug(
+                    "No programmatic RedisConnectionInfo provided from {}",
+                    getClass().getName());
         }
 
         // Also configure any annotation-discovered connections
@@ -76,9 +77,11 @@ public abstract class RedisModule<J extends RedisModule<J>>
         var uri = java.net.URI.create(connectionString);
         String query = uri.getRawQuery();
         var parameters = new java.util.ArrayList<String>();
-        if (query != null) for (String part : query.split("&")) {
-            if (!java.net.URLDecoder.decode(part.split("=", 2)[0], java.nio.charset.StandardCharsets.UTF_8).equals("db")) parameters.add(part);
-        }
+        if (query != null)
+            for (String part : query.split("&")) {
+                if (!java.net.URLDecoder.decode(part.split("=", 2)[0], java.nio.charset.StandardCharsets.UTF_8)
+                        .equals("db")) parameters.add(part);
+            }
         String path = "/" + database;
         if ("unix".equals(uri.getScheme())) {
             path = uri.getRawPath();
@@ -91,8 +94,11 @@ public abstract class RedisModule<J extends RedisModule<J>>
 
     private void configureConnection(RedisConnectionInfo info) {
 
-        log.info("🔴 Configuring Redis module '{}' — {} [{}]",
-                info.getName(), info.getConnectionString(), info.getRedisMode());
+        log.info(
+                "🔴 Configuring Redis module '{}' — {} [{}]",
+                info.getName(),
+                info.getConnectionString(),
+                info.getRedisMode());
 
         try {
             Vertx vertx = VertXPreStartup.getVertx();
@@ -159,14 +165,10 @@ public abstract class RedisModule<J extends RedisModule<J>>
             RedisAPI redisAPI = RedisAPI.api(redisClient);
 
             // Bind Redis with @Named qualifier
-            bind(Redis.class)
-                    .annotatedWith(Names.named(info.getName()))
-                    .toInstance(redisClient);
+            bind(Redis.class).annotatedWith(Names.named(info.getName())).toInstance(redisClient);
 
             // Bind RedisAPI with @Named qualifier
-            bind(RedisAPI.class)
-                    .annotatedWith(Names.named(info.getName()))
-                    .toInstance(redisAPI);
+            bind(RedisAPI.class).annotatedWith(Names.named(info.getName())).toInstance(redisAPI);
 
             // If this is the default, also bind without @Named
             if (info.isDefaultConnection()) {
@@ -174,7 +176,8 @@ public abstract class RedisModule<J extends RedisModule<J>>
                 bind(RedisAPI.class).toInstance(redisAPI);
             }
 
-            log.info("✅ Redis client bound as @Named(\"{}\"){}",
+            log.info(
+                    "✅ Redis client bound as @Named(\"{}\"){}",
                     info.getName(),
                     info.isDefaultConnection() ? " [default]" : "");
 
@@ -201,11 +204,3 @@ public abstract class RedisModule<J extends RedisModule<J>>
         return 60;
     }
 }
-
-
-
-
-
-
-
-

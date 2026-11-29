@@ -33,7 +33,8 @@ import java.util.Map;
 @Log4j2
 public class VertxEventRegistry {
 
-    private static final java.util.concurrent.ConcurrentHashMap<String, WorkerExecutor> workerExecutors = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, WorkerExecutor> workerExecutors =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Set of addresses that have already been registered to prevent duplicate consumer registration.
@@ -42,19 +43,22 @@ public class VertxEventRegistry {
     private static final java.util.Set<String> registeredAddresses = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     @Getter
-    private static final Map<String, VertxEventDefinition> eventConsumerDefinitions = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, VertxEventDefinition> eventConsumerDefinitions =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     @Getter
     private static final Map<String, Class> eventConsumerClass = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Getter
-    private static final Map<String, VertxEventDefinition> eventPublisherDefinitions = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, VertxEventDefinition> eventPublisherDefinitions =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     @Getter
     private static final Map<String, Method> eventConsumerMethods = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Getter
-    private static final Map<String, Class<?>> eventConsumerMethodClasses = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Class<?>> eventConsumerMethodClasses =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     @Getter
     private static Map<String, Key<?>> eventPublisherKeys = new java.util.concurrent.ConcurrentHashMap<>();
@@ -97,9 +101,13 @@ public class VertxEventRegistry {
             public String value() {
                 // Allow per-address override via VERTX_EVENT_ADDRESS_<NORMALIZED_ADDRESS> environment variable
                 // e.g., for address "my.event.address", check VERTX_EVENT_ADDRESS_MY_EVENT_ADDRESS
-                String normalizedAddress = originalAddress.toUpperCase(java.util.Locale.ROOT).replace('.', '_').replace('-', '_');
+                String normalizedAddress = originalAddress
+                        .toUpperCase(java.util.Locale.ROOT)
+                        .replace('.', '_')
+                        .replace('-', '_');
                 String envKey = "VERTX_EVENT_ADDRESS_" + normalizedAddress;
-                String addressOverride = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(envKey, originalAddress);
+                String addressOverride =
+                        com.guicedee.client.Environment.getSystemPropertyOrEnvironment(envKey, originalAddress);
                 return (addressOverride != null && !addressOverride.isEmpty()) ? addressOverride : originalAddress;
             }
 
@@ -122,7 +130,8 @@ public class VertxEventRegistry {
      */
     private static String resolveOption(String address, String optionKey, String defaultValue) {
         // 1. Per-address: VERTX_EVENT_WORKER_MY_EVENT_ADDRESS
-        String normalizedAddress = address.toUpperCase(java.util.Locale.ROOT).replace('.', '_').replace('-', '_');
+        String normalizedAddress =
+                address.toUpperCase(java.util.Locale.ROOT).replace('.', '_').replace('-', '_');
         String perAddressKey = optionKey + "_" + normalizedAddress;
         return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                 java.util.List.of(perAddressKey, optionKey), defaultValue);
@@ -138,22 +147,26 @@ public class VertxEventRegistry {
 
             @Override
             public boolean localOnly() {
-                return Boolean.parseBoolean(resolveOption(address, "VERTX_EVENT_LOCAL_ONLY", String.valueOf(options.localOnly())));
+                return Boolean.parseBoolean(
+                        resolveOption(address, "VERTX_EVENT_LOCAL_ONLY", String.valueOf(options.localOnly())));
             }
 
             @Override
             public boolean autobind() {
-                return Boolean.parseBoolean(resolveOption(address, "VERTX_EVENT_AUTOBIND", String.valueOf(options.autobind())));
+                return Boolean.parseBoolean(
+                        resolveOption(address, "VERTX_EVENT_AUTOBIND", String.valueOf(options.autobind())));
             }
 
             @Override
             public int consumerCount() {
-                return Integer.parseInt(resolveOption(address, "VERTX_EVENT_CONSUMER_COUNT", String.valueOf(options.consumerCount())));
+                return Integer.parseInt(
+                        resolveOption(address, "VERTX_EVENT_CONSUMER_COUNT", String.valueOf(options.consumerCount())));
             }
 
             @Override
             public boolean worker() {
-                return Boolean.parseBoolean(resolveOption(address, "VERTX_EVENT_WORKER", String.valueOf(options.worker())));
+                return Boolean.parseBoolean(
+                        resolveOption(address, "VERTX_EVENT_WORKER", String.valueOf(options.worker())));
             }
 
             @Override
@@ -163,12 +176,14 @@ public class VertxEventRegistry {
 
             @Override
             public int workerPoolSize() {
-                return Integer.parseInt(resolveOption(address, "VERTX_EVENT_WORKER_POOL_SIZE", String.valueOf(options.workerPoolSize())));
+                return Integer.parseInt(resolveOption(
+                        address, "VERTX_EVENT_WORKER_POOL_SIZE", String.valueOf(options.workerPoolSize())));
             }
 
             @Override
             public int instances() {
-                return Integer.parseInt(resolveOption(address, "VERTX_EVENT_INSTANCES", String.valueOf(options.instances())));
+                return Integer.parseInt(
+                        resolveOption(address, "VERTX_EVENT_INSTANCES", String.valueOf(options.instances())));
             }
 
             @Override
@@ -178,27 +193,32 @@ public class VertxEventRegistry {
 
             @Override
             public int maxBufferedMessages() {
-                return Integer.parseInt(resolveOption(address, "VERTX_EVENT_MAX_BUFFERED_MESSAGES", String.valueOf(options.maxBufferedMessages())));
+                return Integer.parseInt(resolveOption(
+                        address, "VERTX_EVENT_MAX_BUFFERED_MESSAGES", String.valueOf(options.maxBufferedMessages())));
             }
 
             @Override
             public int resumeAtMessages() {
-                return Integer.parseInt(resolveOption(address, "VERTX_EVENT_RESUME_AT_MESSAGES", String.valueOf(options.resumeAtMessages())));
+                return Integer.parseInt(resolveOption(
+                        address, "VERTX_EVENT_RESUME_AT_MESSAGES", String.valueOf(options.resumeAtMessages())));
             }
 
             @Override
             public int batchWindowMs() {
-                return Integer.parseInt(resolveOption(address, "VERTX_EVENT_BATCH_WINDOW_MS", String.valueOf(options.batchWindowMs())));
+                return Integer.parseInt(
+                        resolveOption(address, "VERTX_EVENT_BATCH_WINDOW_MS", String.valueOf(options.batchWindowMs())));
             }
 
             @Override
             public int batchMax() {
-                return Integer.parseInt(resolveOption(address, "VERTX_EVENT_BATCH_MAX", String.valueOf(options.batchMax())));
+                return Integer.parseInt(
+                        resolveOption(address, "VERTX_EVENT_BATCH_MAX", String.valueOf(options.batchMax())));
             }
 
             @Override
             public long timeoutMs() {
-                return Long.parseLong(resolveOption(address, "VERTX_EVENT_TIMEOUT_MS", String.valueOf(options.timeoutMs())));
+                return Long.parseLong(
+                        resolveOption(address, "VERTX_EVENT_TIMEOUT_MS", String.valueOf(options.timeoutMs())));
             }
         };
     }
@@ -206,7 +226,8 @@ public class VertxEventRegistry {
     /**
      * Guard to ensure scanning only happens once.
      */
-    private static final java.util.concurrent.atomic.AtomicBoolean scanned = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final java.util.concurrent.atomic.AtomicBoolean scanned =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
 
     /**
      * Scans for classes with @VertxEventDefinition annotation and registers them.
@@ -220,8 +241,7 @@ public class VertxEventRegistry {
         log.trace("Scanning for Vertx event consumers and publishers");
 
         // Scan for classes with @VertxEventDefinition annotation
-        var consumerClasses = Discovery.annotatedClasses(VertxEventDefinition.class)
-                .stream()
+        var consumerClasses = Discovery.annotatedClasses(VertxEventDefinition.class).stream()
                 .filter(Discovery::isConcrete)
                 .toList();
 
@@ -230,10 +250,14 @@ public class VertxEventRegistry {
         for (var consumerClassInfo : consumerClasses) {
             try {
                 Class consumerClass = consumerClassInfo;
-                VertxEventDefinition eventDefinition = wrapEventDefinition((VertxEventDefinition) consumerClass.getAnnotation(VertxEventDefinition.class));
+                VertxEventDefinition eventDefinition = wrapEventDefinition(
+                        (VertxEventDefinition) consumerClass.getAnnotation(VertxEventDefinition.class));
                 String address = eventDefinition.value();
 
-                log.info("Registering Vertx event consumer class {} for address: {}", consumerClass.getSimpleName(), address);
+                log.info(
+                        "Registering Vertx event consumer class {} for address: {}",
+                        consumerClass.getSimpleName(),
+                        address);
                 eventConsumerDefinitions.put(address, eventDefinition);
                 eventConsumerClass.put(address, consumerClass);
 
@@ -250,7 +274,10 @@ public class VertxEventRegistry {
                                 Type[] typeArgs = parameterizedType.getActualTypeArguments();
                                 if (typeArgs.length > 0) {
                                     Type consumerType = typeArgs[0];
-                                    log.trace("Found reference type {} for consumer at address: {}", consumerType.getTypeName(), address);
+                                    log.trace(
+                                            "Found reference type {} for consumer at address: {}",
+                                            consumerType.getTypeName(),
+                                            address);
                                     eventConsumerReferenceTypes.put(address, consumerType);
                                 }
                             }
@@ -266,15 +293,16 @@ public class VertxEventRegistry {
         }
 
         // Scan for methods annotated with @VertxEventDefinition
-        var methodConsumerClasses = Discovery.classesWithMethodAnnotation(VertxEventDefinition.class)
-                .stream().filter(Discovery::isConcrete)
+        var methodConsumerClasses = Discovery.classesWithMethodAnnotation(VertxEventDefinition.class).stream()
+                .filter(Discovery::isConcrete)
                 .toList();
 
         for (var classInfo : methodConsumerClasses) {
             try {
                 Class<?> clazz = classInfo;
                 for (Method method : clazz.getDeclaredMethods()) {
-                    VertxEventDefinition eventDefinition = wrapEventDefinition(method.getAnnotation(VertxEventDefinition.class));
+                    VertxEventDefinition eventDefinition =
+                            wrapEventDefinition(method.getAnnotation(VertxEventDefinition.class));
                     if (eventDefinition != null) {
                         String address = eventDefinition.value();
 
@@ -294,7 +322,10 @@ public class VertxEventRegistry {
                             // Get the parameter type
                             Type paramType = param.getParameterizedType();
                             if (paramType != null) {
-                                log.trace("Found reference type {} for method consumer at address: {}", paramType.getTypeName(), address);
+                                log.trace(
+                                        "Found reference type {} for method consumer at address: {}",
+                                        paramType.getTypeName(),
+                                        address);
                                 eventConsumerReferenceTypes.put(address, paramType);
                                 break; // Use the first non-Message parameter
                             }
@@ -318,7 +349,8 @@ public class VertxEventRegistry {
                     // Check if field type is VertxEventPublisher
                     if (field.getType().equals(VertxEventPublisher.class)) {
                         String address = null;
-                        VertxEventDefinition eventDefinition = wrapEventDefinition(field.getAnnotation(VertxEventDefinition.class));
+                        VertxEventDefinition eventDefinition =
+                                wrapEventDefinition(field.getAnnotation(VertxEventDefinition.class));
 
                         // If @VertxEventDefinition is present, use its value as address
                         if (eventDefinition != null) {
@@ -326,7 +358,8 @@ public class VertxEventRegistry {
                         }
                         // Otherwise, check for @Named annotation
                         else {
-                            com.google.inject.name.Named named = field.getAnnotation(com.google.inject.name.Named.class);
+                            com.google.inject.name.Named named =
+                                    field.getAnnotation(com.google.inject.name.Named.class);
                             if (named != null) {
                                 address = named.value();
                                 // Create a default event definition
@@ -351,7 +384,6 @@ public class VertxEventRegistry {
         }
     }
 
-
     /**
      * Registers event consumers filtered by assigned package or excluded prefixes, for per-verticle startup.
      *
@@ -364,14 +396,18 @@ public class VertxEventRegistry {
     public static void registerEventConsumersFiltered(String assignedPackage, java.util.List<String> excludedPrefixes) {
         Vertx vertx = VertXPreStartup.getVertx();
 
-        log.trace("registerEventConsumersFiltered called for package='{}', excludedPrefixes={}", assignedPackage, excludedPrefixes);
+        log.trace(
+                "registerEventConsumersFiltered called for package='{}', excludedPrefixes={}",
+                assignedPackage,
+                excludedPrefixes);
 
         java.util.function.Predicate<String> includeByPackage;
         if (assignedPackage != null && !assignedPackage.isEmpty()) {
             includeByPackage = pkg -> pkg != null && pkg.startsWith(assignedPackage);
         } else {
             java.util.List<String> excludes = excludedPrefixes == null ? java.util.List.of() : excludedPrefixes;
-            includeByPackage = pkg -> pkg != null && excludes.stream().noneMatch(p -> !p.isEmpty() && pkg.startsWith(p));
+            includeByPackage =
+                    pkg -> pkg != null && excludes.stream().noneMatch(p -> !p.isEmpty() && pkg.startsWith(p));
         }
 
         // Class-based consumers
@@ -390,7 +426,11 @@ public class VertxEventRegistry {
 
                 log.trace("[{}] Registering class-based consumer for address: {}", assignedPackage, address);
 
-                int instances = Math.max(1, eventDefinition.options().instances() > 0 ? eventDefinition.options().instances() : eventDefinition.options().consumerCount());
+                int instances = Math.max(
+                        1,
+                        eventDefinition.options().instances() > 0
+                                ? eventDefinition.options().instances()
+                                : eventDefinition.options().consumerCount());
                 boolean local = eventDefinition.options().localOnly();
                 for (int i = 0; i < instances; i++) {
                     Method consumeMethod;
@@ -404,34 +444,52 @@ public class VertxEventRegistry {
                     if (local) {
                         vertx.eventBus().localConsumer(address, message -> {
                             dispatch(vertx, message, consumeMethod, consumerClass, eventDefinition)
-                                    .subscribe().with(
-                                            ignored -> { /* no-op */ },
+                                    .subscribe()
+                                    .with(
+                                            ignored -> {
+                                                /* no-op */
+                                            },
                                             ex -> {
-                                                Throwable cause = (ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() != null)
-                                                        ? ex.getCause() : ex;
-                                                log.error("Error dispatching message for {}: {}", message.address(), cause.getMessage(), cause);
+                                                Throwable cause =
+                                                        (ex instanceof java.lang.reflect.InvocationTargetException
+                                                                        && ex.getCause() != null)
+                                                                ? ex.getCause()
+                                                                : ex;
+                                                log.error(
+                                                        "Error dispatching message for {}: {}",
+                                                        message.address(),
+                                                        cause.getMessage(),
+                                                        cause);
                                                 try {
                                                     message.fail(500, String.valueOf(cause.getMessage()));
                                                 } catch (Throwable ignored2) {
                                                 }
-                                            }
-                                    );
+                                            });
                         });
                     } else {
                         vertx.eventBus().consumer(address, message -> {
                             dispatch(vertx, message, consumeMethod, consumerClass, eventDefinition)
-                                    .subscribe().with(
-                                            ignored -> { /* no-op */ },
+                                    .subscribe()
+                                    .with(
+                                            ignored -> {
+                                                /* no-op */
+                                            },
                                             ex -> {
-                                                Throwable cause = (ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() != null)
-                                                        ? ex.getCause() : ex;
-                                                log.error("Error dispatching message for {}: {}", message.address(), cause.getMessage(), cause);
+                                                Throwable cause =
+                                                        (ex instanceof java.lang.reflect.InvocationTargetException
+                                                                        && ex.getCause() != null)
+                                                                ? ex.getCause()
+                                                                : ex;
+                                                log.error(
+                                                        "Error dispatching message for {}: {}",
+                                                        message.address(),
+                                                        cause.getMessage(),
+                                                        cause);
                                                 try {
                                                     message.fail(500, String.valueOf(cause.getMessage()));
                                                 } catch (Throwable ignored2) {
                                                 }
-                                            }
-                                    );
+                                            });
                         });
                     }
                 }
@@ -451,46 +509,71 @@ public class VertxEventRegistry {
 
                 // Skip if already registered
                 if (registeredAddresses.contains(address)) {
-                    log.trace("[{}] Method consumer for address {} already registered, skipping", assignedPackage, address);
+                    log.trace(
+                            "[{}] Method consumer for address {} already registered, skipping",
+                            assignedPackage,
+                            address);
                     return;
                 }
 
                 log.trace("[{}] Registering method-based consumer for address: {}", assignedPackage, address);
 
-                int instances = Math.max(1, eventDefinition.options().instances() > 0 ? eventDefinition.options().instances() : eventDefinition.options().consumerCount());
+                int instances = Math.max(
+                        1,
+                        eventDefinition.options().instances() > 0
+                                ? eventDefinition.options().instances()
+                                : eventDefinition.options().consumerCount());
                 boolean local = eventDefinition.options().localOnly();
                 for (int i = 0; i < instances; i++) {
                     if (local) {
                         vertx.eventBus().localConsumer(address, message -> {
                             dispatch(vertx, message, method, methodClass, eventDefinition)
-                                    .subscribe().with(
-                                            ignored -> { /* no-op */ },
+                                    .subscribe()
+                                    .with(
+                                            ignored -> {
+                                                /* no-op */
+                                            },
                                             ex -> {
-                                                Throwable cause = (ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() != null)
-                                                        ? ex.getCause() : ex;
-                                                log.error("Error dispatching message for {}: {}", message.address(), cause.getMessage(), cause);
+                                                Throwable cause =
+                                                        (ex instanceof java.lang.reflect.InvocationTargetException
+                                                                        && ex.getCause() != null)
+                                                                ? ex.getCause()
+                                                                : ex;
+                                                log.error(
+                                                        "Error dispatching message for {}: {}",
+                                                        message.address(),
+                                                        cause.getMessage(),
+                                                        cause);
                                                 try {
                                                     message.fail(500, String.valueOf(cause.getMessage()));
                                                 } catch (Throwable ignored2) {
                                                 }
-                                            }
-                                    );
+                                            });
                         });
                     } else {
                         vertx.eventBus().consumer(address, message -> {
                             dispatch(vertx, message, method, methodClass, eventDefinition)
-                                    .subscribe().with(
-                                            ignored -> { /* no-op */ },
+                                    .subscribe()
+                                    .with(
+                                            ignored -> {
+                                                /* no-op */
+                                            },
                                             ex -> {
-                                                Throwable cause = (ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() != null)
-                                                        ? ex.getCause() : ex;
-                                                log.error("Error dispatching message for {}: {}", message.address(), cause.getMessage(), cause);
+                                                Throwable cause =
+                                                        (ex instanceof java.lang.reflect.InvocationTargetException
+                                                                        && ex.getCause() != null)
+                                                                ? ex.getCause()
+                                                                : ex;
+                                                log.error(
+                                                        "Error dispatching message for {}: {}",
+                                                        message.address(),
+                                                        cause.getMessage(),
+                                                        cause);
                                                 try {
                                                     message.fail(500, String.valueOf(cause.getMessage()));
                                                 } catch (Throwable ignored2) {
                                                 }
-                                            }
-                                    );
+                                            });
                         });
                     }
                 }
@@ -506,9 +589,15 @@ public class VertxEventRegistry {
      * When the {@code @VertxEventOptions} does not specify a worker pool, the dispatcher
      * falls back to the enclosing {@code @Verticle}'s worker pool for the consumer class.
      */
-    public static Uni<Void> dispatch(Vertx vertx, Message<?> message, Method method, Class<?> methodClass, VertxEventDefinition eventDefinition) {
+    public static Uni<Void> dispatch(
+            Vertx vertx,
+            Message<?> message,
+            Method method,
+            Class<?> methodClass,
+            VertxEventDefinition eventDefinition) {
         try {
-            boolean isWorker = eventDefinition != null && eventDefinition.options().worker();
+            boolean isWorker =
+                    eventDefinition != null && eventDefinition.options().worker();
 
             // Resolve the effective worker pool: event-level → verticle-level → none
             String resolvedPool = null;
@@ -524,7 +613,8 @@ public class VertxEventRegistry {
                 if (verticleAnnotation.isPresent()) {
                     var va = verticleAnnotation.get();
                     if (va.value() != null && !va.value().isEmpty()) {
-                        resolvedPool = com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_WORKER_POOL_NAME", va.value());
+                        resolvedPool = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "VERTX_VERTICLE_WORKER_POOL_NAME", va.value());
                         if (va.workerPoolSize() > 0) {
                             resolvedPoolSize = va.workerPoolSize();
                         }
@@ -532,29 +622,41 @@ public class VertxEventRegistry {
                 }
             }
 
-            log.trace("Dispatching message on address {}, worker={}, pool={}", message.address(), isWorker, resolvedPool);
+            log.trace(
+                    "Dispatching message on address {}, worker={}, pool={}", message.address(), isWorker, resolvedPool);
 
             if (isWorker) {
                 if (resolvedPool != null && !resolvedPool.isEmpty()) {
                     final int size = resolvedPoolSize;
                     final String poolName = resolvedPool;
-                    WorkerExecutor exec = workerExecutors.computeIfAbsent(poolName, name -> vertx.createSharedWorkerExecutor(name, size));
-                    Future<Void> fut = exec.<Void>executeBlocking(() -> {
-                        log.trace("Executing on named worker pool: {}", poolName);
-                        invokeConsumerMethod(message, method, methodClass);
-                        return null;
-                    }, false);
-                    return Uni.createFrom().completionStage(fut.toCompletionStage())
-                            .onFailure().invoke(ex -> log.error("Worker dispatch setup failed for {}: {}", message.address(), ex.getMessage(), ex));
+                    WorkerExecutor exec = workerExecutors.computeIfAbsent(
+                            poolName, name -> vertx.createSharedWorkerExecutor(name, size));
+                    Future<Void> fut = exec.<Void>executeBlocking(
+                            () -> {
+                                log.trace("Executing on named worker pool: {}", poolName);
+                                invokeConsumerMethod(message, method, methodClass);
+                                return null;
+                            },
+                            false);
+                    return Uni.createFrom()
+                            .completionStage(fut.toCompletionStage())
+                            .onFailure()
+                            .invoke(ex -> log.error(
+                                    "Worker dispatch setup failed for {}: {}", message.address(), ex.getMessage(), ex));
                 } else {
                     var currentContext = Vertx.currentContext();
-                    Future<Void> fut = currentContext.<Void>executeBlocking(() -> {
-                        log.trace("Executing on default worker pool");
-                        invokeConsumerMethod(message, method, methodClass);
-                        return null;
-                    }, false);
-                    return Uni.createFrom().completionStage(fut.toCompletionStage())
-                            .onFailure().invoke(ex -> log.error("Worker dispatch setup failed for {}: {}", message.address(), ex.getMessage(), ex));
+                    Future<Void> fut = currentContext.<Void>executeBlocking(
+                            () -> {
+                                log.trace("Executing on default worker pool");
+                                invokeConsumerMethod(message, method, methodClass);
+                                return null;
+                            },
+                            false);
+                    return Uni.createFrom()
+                            .completionStage(fut.toCompletionStage())
+                            .onFailure()
+                            .invoke(ex -> log.error(
+                                    "Worker dispatch setup failed for {}: {}", message.address(), ex.getMessage(), ex));
                 }
             } else {
                 // Defer so the CallScope is established at subscription time
@@ -621,8 +723,14 @@ public class VertxEventRegistry {
             // null result = void method, no reply needed
         } catch (Throwable t) {
             Throwable cause = (t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null)
-                    ? t.getCause() : t;
-            log.error("Error invoking worker consumer {}.{}(): {}", methodClass.getSimpleName(), method.getName(), cause.getMessage(), cause);
+                    ? t.getCause()
+                    : t;
+            log.error(
+                    "Error invoking worker consumer {}.{}(): {}",
+                    methodClass.getSimpleName(),
+                    method.getName(),
+                    cause.getMessage(),
+                    cause);
             try {
                 message.fail(500, String.valueOf(cause.getMessage()));
             } catch (Throwable ignored) {
@@ -651,10 +759,10 @@ public class VertxEventRegistry {
                 props.setSource(CallScopeSource.VertXConsumer);
             }
 
-                // Obtain target instance from Guice
-                Object instance = IGuiceContext.get(methodClass);
+            // Obtain target instance from Guice
+            Object instance = IGuiceContext.get(methodClass);
 
-                // Prepare parameters
+            // Prepare parameters
             Object[] params = prepareMethodParameters(method, message);
             // Invoke on the current thread (event-loop or worker depending on dispatch)
             Object invocationResult;
@@ -662,7 +770,12 @@ public class VertxEventRegistry {
                 invocationResult = method.invoke(instance, params);
             } catch (IllegalAccessException | InvocationTargetException e) {
                 Throwable cause = (e instanceof InvocationTargetException && e.getCause() != null) ? e.getCause() : e;
-                log.error("Error invoking consumer {}.{}(): {}", methodClass.getSimpleName(), method.getName(), cause.getMessage(), cause);
+                log.error(
+                        "Error invoking consumer {}.{}(): {}",
+                        methodClass.getSimpleName(),
+                        method.getName(),
+                        cause.getMessage(),
+                        cause);
                 try {
                     message.fail(500, String.valueOf(cause.getMessage()));
                 } catch (Throwable ignored) {
@@ -681,7 +794,8 @@ public class VertxEventRegistry {
                 @SuppressWarnings("unchecked")
                 Uni<Object> uniResult = (Uni<Object>) invocationResult;
                 uniResult
-                        .onItem().invoke(res -> {
+                        .onItem()
+                        .invoke(res -> {
                             // Reply with the resulting item (may be null)
                             try {
                                 message.reply(res);
@@ -689,76 +803,111 @@ public class VertxEventRegistry {
                                 log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
                             }
                         })
-                        .onFailure().invoke(ex -> {
+                        .onFailure()
+                        .invoke(ex -> {
                             log.error("Uni failure for consumer on {}: {}", message.address(), ex.getMessage(), ex);
                             try {
                                 message.fail(500, String.valueOf(ex.getMessage()));
                             } catch (Throwable ignored) {
                             }
                         })
-                        .subscribe().with(
+                        .subscribe()
+                        .with(
                                 ignored -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) { finalScoper.exit(); }
+                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
+                                        finalScoper.exit();
+                                    }
                                 },
                                 ex -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) { finalScoper.exit(); }
-                                    log.error("Unexpected error in Uni subscription for {}: {}", message.address(), ex.getMessage(), ex);
-                                }
-                        );
+                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
+                                        finalScoper.exit();
+                                    }
+                                    log.error(
+                                            "Unexpected error in Uni subscription for {}: {}",
+                                            message.address(),
+                                            ex.getMessage(),
+                                            ex);
+                                });
             }
             // Handle Vert.x Future result by converting to Uni
             else if (invocationResult instanceof Future<?> fut) {
-                Uni.createFrom().completionStage(fut.toCompletionStage())
-                        .onItem().invoke(res -> {
+                Uni.createFrom()
+                        .completionStage(fut.toCompletionStage())
+                        .onItem()
+                        .invoke(res -> {
                             try {
                                 message.reply(res);
                             } catch (Throwable t) {
                                 log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
                             }
                         })
-                        .onFailure().invoke(ex -> {
+                        .onFailure()
+                        .invoke(ex -> {
                             log.error("Future failure for consumer on {}: {}", message.address(), ex.getMessage(), ex);
                             try {
                                 message.fail(500, String.valueOf(ex.getMessage()));
                             } catch (Throwable ignored) {
                             }
                         })
-                        .subscribe().with(
+                        .subscribe()
+                        .with(
                                 ignored -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) { finalScoper.exit(); }
+                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
+                                        finalScoper.exit();
+                                    }
                                 },
                                 ex -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) { finalScoper.exit(); }
-                                    log.error("Unexpected error in Future subscription for {}: {}", message.address(), ex.getMessage(), ex);
-                                }
-                        );
+                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
+                                        finalScoper.exit();
+                                    }
+                                    log.error(
+                                            "Unexpected error in Future subscription for {}: {}",
+                                            message.address(),
+                                            ex.getMessage(),
+                                            ex);
+                                });
             }
             // Handle CompletableFuture similarly
             else if (invocationResult instanceof java.util.concurrent.CompletableFuture<?> cf) {
-                Uni.createFrom().completionStage(cf)
-                        .onItem().invoke(res -> {
+                Uni.createFrom()
+                        .completionStage(cf)
+                        .onItem()
+                        .invoke(res -> {
                             try {
                                 message.reply(res);
                             } catch (Throwable t) {
                                 log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
                             }
                         })
-                        .onFailure().invoke(ex -> {
-                            log.error("CompletableFuture failure for consumer on {}: {}", message.address(), ex.getMessage(), ex);
+                        .onFailure()
+                        .invoke(ex -> {
+                            log.error(
+                                    "CompletableFuture failure for consumer on {}: {}",
+                                    message.address(),
+                                    ex.getMessage(),
+                                    ex);
                             try {
                                 message.fail(500, String.valueOf(ex.getMessage()));
                             } catch (Throwable ignored) {
                             }
                         })
-                        .subscribe().with(
+                        .subscribe()
+                        .with(
                                 ignored -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) { finalScoper.exit(); }
+                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
+                                        finalScoper.exit();
+                                    }
                                 },
                                 ex -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) { finalScoper.exit(); }
-                                    log.error("Unexpected error in CompletableFuture subscription for {}: {}", message.address(), ex.getMessage(), ex);
-                                }
-                        );
+                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
+                                        finalScoper.exit();
+                                    }
+                                    log.error(
+                                            "Unexpected error in CompletableFuture subscription for {}: {}",
+                                            message.address(),
+                                            ex.getMessage(),
+                                            ex);
+                                });
             }
             // Synchronous result
             else if (invocationResult != null) {
@@ -801,7 +950,8 @@ public class VertxEventRegistry {
                     Type genericType = param.getParameterizedType();
                     if (genericType instanceof ParameterizedType pt) {
                         Type[] typeArgs = pt.getActualTypeArguments();
-                        if (typeArgs.length == 1 && typeArgs[0] instanceof Class<?> bodyType
+                        if (typeArgs.length == 1
+                                && typeArgs[0] instanceof Class<?> bodyType
                                 && !isDefaultVertxType(bodyType)) {
                             try {
                                 JsonObject jsonObject = (JsonObject) body;
@@ -820,8 +970,7 @@ public class VertxEventRegistry {
                 Object body = message.body();
 
                 // Check if the body is a JsonObject and the parameter type is not a default Vertx type
-                if (body instanceof JsonObject &&
-                        !isDefaultVertxType(paramType)) {
+                if (body instanceof JsonObject && !isDefaultVertxType(paramType)) {
                     try {
                         // Convert JsonObject to the expected parameter type using the JSON representation
                         JsonObject jsonObject = (JsonObject) body;
@@ -830,8 +979,10 @@ public class VertxEventRegistry {
                         Type referenceType = eventConsumerReferenceTypes.get(address);
                         if (referenceType != null) {
                             // Use the stored reference type for deserialization
-                            log.trace("Using stored reference type {} for deserialization at address: {}",
-                                    referenceType.getTypeName(), address);
+                            log.trace(
+                                    "Using stored reference type {} for deserialization at address: {}",
+                                    referenceType.getTypeName(),
+                                    address);
                             params[i] = JsonRepresentation.require().read(jsonObject.encode(), referenceType);
                         } else {
                             // Fall back to using the parameter's class type
@@ -842,8 +993,7 @@ public class VertxEventRegistry {
                         log.error("Error converting JsonObject to " + paramType.getName(), e);
                         params[i] = body;
                     }
-                } else if (body instanceof JsonArray &&
-                        !isDefaultVertxType(paramType)) {
+                } else if (body instanceof JsonArray && !isDefaultVertxType(paramType)) {
                     try {
                         // Convert JsonArray to the expected (generic) parameter type using the JSON representation.
                         JsonArray jsonArray = (JsonArray) body;
@@ -852,8 +1002,10 @@ public class VertxEventRegistry {
                         // preserved; otherwise fall back to the parameter's generic signature.
                         Type referenceType = eventConsumerReferenceTypes.get(address);
                         Type targetType = referenceType != null ? referenceType : param.getParameterizedType();
-                        log.trace("Using type {} to deserialize JsonArray at address: {}",
-                                targetType.getTypeName(), address);
+                        log.trace(
+                                "Using type {} to deserialize JsonArray at address: {}",
+                                targetType.getTypeName(),
+                                address);
                         params[i] = JsonRepresentation.require().read(jsonArray.encode(), targetType);
                         log.trace("Converted JsonArray to {}: {}", targetType.getTypeName(), params[i]);
                     } catch (Exception e) {
@@ -874,14 +1026,14 @@ public class VertxEventRegistry {
      * Checks if a type is a default Vertx published type
      */
     private static boolean isDefaultVertxType(Class<?> type) {
-        return type.equals(String.class) ||
-                type.equals(Object.class) ||
-                type.equals(JsonObject.class) ||
-                type.equals(JsonArray.class) ||
-                type.isPrimitive() ||
-                Number.class.isAssignableFrom(type) ||
-                Boolean.class.equals(type) ||
-                Character.class.equals(type);
+        return type.equals(String.class)
+                || type.equals(Object.class)
+                || type.equals(JsonObject.class)
+                || type.equals(JsonArray.class)
+                || type.isPrimitive()
+                || Number.class.isAssignableFrom(type)
+                || Boolean.class.equals(type)
+                || Character.class.equals(type);
     }
 
     /**
@@ -992,8 +1144,11 @@ public class VertxEventRegistry {
                 return Key.get(typeLiteral, Names.named(address));
             }
         } catch (Exception e) {
-            log.warn("Failed to create Guice key for type {} at address {}: {}",
-                    type.getTypeName(), address, e.getMessage());
+            log.warn(
+                    "Failed to create Guice key for type {} at address {}: {}",
+                    type.getTypeName(),
+                    address,
+                    e.getMessage());
             return Key.get(Object.class, Names.named(address));
         }
     }

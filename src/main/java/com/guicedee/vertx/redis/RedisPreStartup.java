@@ -2,7 +2,6 @@ package com.guicedee.vertx.redis;
 
 import com.guicedee.client.utils.Discovery;
 
-
 import com.guicedee.client.Environment;
 import com.guicedee.client.services.lifecycle.IGuicePreStartup;
 import io.vertx.core.Future;
@@ -33,10 +32,11 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         discoveredConnections.clear();
 
         for (var annotation : Discovery.annotations(RedisOptions.class))
-            processAnnotations(new RedisOptions[]{annotation});
+            processAnnotations(new RedisOptions[] {annotation});
 
         if (!discoveredConnections.isEmpty()) {
-            log.info("🔴 Discovered {} Redis connection(s) via @RedisOptions annotations", discoveredConnections.size());
+            log.info(
+                    "🔴 Discovered {} Redis connection(s) via @RedisOptions annotations", discoveredConnections.size());
         }
 
         return List.of();
@@ -46,8 +46,11 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         for (RedisOptions opts : annotations) {
             RedisConnectionInfo info = buildFromAnnotation(opts);
             discoveredConnections.add(info);
-            log.debug("  ↳ Redis connection '{}' — {} [{}]",
-                    info.getName(), info.getConnectionString(), info.getRedisMode());
+            log.debug(
+                    "  ↳ Redis connection '{}' — {} [{}]",
+                    info.getName(),
+                    info.getConnectionString(),
+                    info.getRedisMode());
         }
     }
 
@@ -77,12 +80,13 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         if (modeOverride != null && !modeOverride.isBlank()) {
             info.setRedisMode(RedisConnectionInfo.RedisMode.valueOf(modeOverride.toUpperCase()));
         } else {
-            info.setRedisMode(switch (opts.mode()) {
-                case STANDALONE -> RedisConnectionInfo.RedisMode.STANDALONE;
-                case SENTINEL -> RedisConnectionInfo.RedisMode.SENTINEL;
-                case CLUSTER -> RedisConnectionInfo.RedisMode.CLUSTER;
-                case REPLICATION -> RedisConnectionInfo.RedisMode.REPLICATION;
-            });
+            info.setRedisMode(
+                    switch (opts.mode()) {
+                        case STANDALONE -> RedisConnectionInfo.RedisMode.STANDALONE;
+                        case SENTINEL -> RedisConnectionInfo.RedisMode.SENTINEL;
+                        case CLUSTER -> RedisConnectionInfo.RedisMode.CLUSTER;
+                        case REPLICATION -> RedisConnectionInfo.RedisMode.REPLICATION;
+                    });
         }
 
         // Password
@@ -93,15 +97,20 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
 
         // Pool size
         String poolOverride = Environment.getSystemPropertyOrEnvironment("REDIS_MAX_POOL_SIZE", null);
-        info.setMaxPoolSize(poolOverride != null && !poolOverride.isBlank() ? Integer.parseInt(poolOverride) : opts.maxPoolSize());
+        info.setMaxPoolSize(
+                poolOverride != null && !poolOverride.isBlank() ? Integer.parseInt(poolOverride) : opts.maxPoolSize());
 
         // Max waiting
         String waitingOverride = Environment.getSystemPropertyOrEnvironment("REDIS_MAX_WAITING", null);
-        info.setMaxWaitingHandlers(waitingOverride != null && !waitingOverride.isBlank() ? Integer.parseInt(waitingOverride) : opts.maxWaitingHandlers());
+        info.setMaxWaitingHandlers(
+                waitingOverride != null && !waitingOverride.isBlank()
+                        ? Integer.parseInt(waitingOverride)
+                        : opts.maxWaitingHandlers());
 
         // TLS
         String tlsOverride = Environment.getSystemPropertyOrEnvironment("REDIS_TLS_ENABLED", null);
-        info.setTlsEnabled(tlsOverride != null && !tlsOverride.isBlank() ? Boolean.parseBoolean(tlsOverride) : opts.tlsEnabled());
+        info.setTlsEnabled(
+                tlsOverride != null && !tlsOverride.isBlank() ? Boolean.parseBoolean(tlsOverride) : opts.tlsEnabled());
 
         String certPath = resolve(opts.tlsCertPath(), "REDIS_TLS_CERT_PATH", "");
         if (!certPath.isBlank()) {
@@ -116,11 +125,12 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         if (protocolOverride != null && !protocolOverride.isBlank()) {
             info.setPreferredProtocol(RedisConnectionInfo.RedisProtocol.valueOf(protocolOverride.toUpperCase()));
         } else if (opts.protocol() != RedisOptions.Protocol.AUTO) {
-            info.setPreferredProtocol(switch (opts.protocol()) {
-                case RESP2 -> RedisConnectionInfo.RedisProtocol.RESP2;
-                case RESP3 -> RedisConnectionInfo.RedisProtocol.RESP3;
-                default -> null;
-            });
+            info.setPreferredProtocol(
+                    switch (opts.protocol()) {
+                        case RESP2 -> RedisConnectionInfo.RedisProtocol.RESP2;
+                        case RESP3 -> RedisConnectionInfo.RedisProtocol.RESP3;
+                        default -> null;
+                    });
         }
 
         // Master name (sentinel)
@@ -138,8 +148,8 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
 
     /** Resolves the normal option key before interpreting the annotation fallback. */
     private static String resolve(String annotationValue, String envKey, String fallback) {
-        return Environment.getSystemPropertyOrEnvironment(envKey,
-                annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
+        return Environment.getSystemPropertyOrEnvironment(
+                envKey, annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
     }
 
     /** Resolves explicit placeholders or a bare configuration name in annotation text. */
@@ -152,10 +162,3 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         return Integer.MIN_VALUE + 60;
     }
 }
-
-
-
-
-
-
-

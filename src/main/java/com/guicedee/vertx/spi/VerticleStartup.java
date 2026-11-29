@@ -17,8 +17,7 @@ import io.vertx.core.Vertx;
  * or fail it on error. Synchronous implementations must complete it before returning.
  * Returning from this method alone does not signal readiness.
  */
-public interface VerticleStartup<J extends VerticleStartup<J>> extends IDefaultService<J>
-{
+public interface VerticleStartup<J extends VerticleStartup<J>> extends IDefaultService<J> {
 
-    void start(Promise<Void> startPromise, Vertx vertx, AbstractVerticle verticle,String assignedPackage);
+    void start(Promise<Void> startPromise, Vertx vertx, AbstractVerticle verticle, String assignedPackage);
 }

@@ -5,7 +5,8 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 class VertxAuthCleanupTest {
-    @Test void cleanupToleratesAbsentOptionalApisAndCanRepeat() {
+    @Test
+    void cleanupToleratesAbsentOptionalApisAndCanRepeat() {
         var cleanup = new VertxAuthPreDestroy();
         assertDoesNotThrow(cleanup::onDestroy);
         assertDoesNotThrow(cleanup::onDestroy);

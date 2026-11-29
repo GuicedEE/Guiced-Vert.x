@@ -9,7 +9,6 @@ import lombok.experimental.Accessors;
 import java.util.ArrayList;
 import java.util.List;
 
-
 /**
  * Configuration holder for a Vert.x Redis client connection.
  * <p>
@@ -127,4 +126,3 @@ public class RedisConnectionInfo {
         RESP3
     }
 }
-

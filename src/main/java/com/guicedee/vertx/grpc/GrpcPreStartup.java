@@ -2,7 +2,6 @@ package com.guicedee.vertx.grpc;
 
 import com.guicedee.client.utils.Discovery;
 
-
 import com.guicedee.client.Environment;
 import com.guicedee.client.services.lifecycle.IGuicePreStartup;
 import io.vertx.core.Future;
@@ -33,10 +32,12 @@ public class GrpcPreStartup implements IGuicePreStartup<GrpcPreStartup> {
         discoveredConnections.clear();
 
         for (var annotation : Discovery.annotations(GrpcOptions.class))
-            processAnnotations(new GrpcOptions[]{annotation});
+            processAnnotations(new GrpcOptions[] {annotation});
 
         if (!discoveredConnections.isEmpty()) {
-            log.info("📡 Discovered {} gRPC configuration(s) via @GrpcOptions annotations", discoveredConnections.size());
+            log.info(
+                    "📡 Discovered {} gRPC configuration(s) via @GrpcOptions annotations",
+                    discoveredConnections.size());
         }
 
         return List.of();
@@ -69,7 +70,8 @@ public class GrpcPreStartup implements IGuicePreStartup<GrpcPreStartup> {
 
         // TLS
         String tlsOverride = Environment.getSystemPropertyOrEnvironment("GRPC_TLS_ENABLED", null);
-        info.setTlsEnabled(tlsOverride != null && !tlsOverride.isBlank() ? Boolean.parseBoolean(tlsOverride) : opts.tlsEnabled());
+        info.setTlsEnabled(
+                tlsOverride != null && !tlsOverride.isBlank() ? Boolean.parseBoolean(tlsOverride) : opts.tlsEnabled());
 
         String certPath = resolve(opts.tlsCertPath(), "GRPC_TLS_CERT_PATH", "");
         if (!certPath.isBlank()) {
@@ -83,23 +85,38 @@ public class GrpcPreStartup implements IGuicePreStartup<GrpcPreStartup> {
 
         // Max message size
         String maxMsgOverride = Environment.getSystemPropertyOrEnvironment("GRPC_MAX_MESSAGE_SIZE", null);
-        info.setMaxMessageSize(maxMsgOverride != null && !maxMsgOverride.isBlank() ? Integer.parseInt(maxMsgOverride) : opts.maxMessageSize());
+        info.setMaxMessageSize(
+                maxMsgOverride != null && !maxMsgOverride.isBlank()
+                        ? Integer.parseInt(maxMsgOverride)
+                        : opts.maxMessageSize());
 
         // Deadline propagation
         String deadlineOverride = Environment.getSystemPropertyOrEnvironment("GRPC_DEADLINE_PROPAGATION", null);
-        info.setDeadlinePropagation(deadlineOverride != null && !deadlineOverride.isBlank() ? Boolean.parseBoolean(deadlineOverride) : opts.deadlinePropagation());
+        info.setDeadlinePropagation(
+                deadlineOverride != null && !deadlineOverride.isBlank()
+                        ? Boolean.parseBoolean(deadlineOverride)
+                        : opts.deadlinePropagation());
 
         // Schedule deadline automatically
         String scheduleOverride = Environment.getSystemPropertyOrEnvironment("GRPC_SCHEDULE_DEADLINE", null);
-        info.setScheduleDeadlineAutomatically(scheduleOverride != null && !scheduleOverride.isBlank() ? Boolean.parseBoolean(scheduleOverride) : opts.scheduleDeadlineAutomatically());
+        info.setScheduleDeadlineAutomatically(
+                scheduleOverride != null && !scheduleOverride.isBlank()
+                        ? Boolean.parseBoolean(scheduleOverride)
+                        : opts.scheduleDeadlineAutomatically());
 
         // gRPC-Web
         String webOverride = Environment.getSystemPropertyOrEnvironment("GRPC_WEB_ENABLED", null);
-        info.setGrpcWebEnabled(webOverride != null && !webOverride.isBlank() ? Boolean.parseBoolean(webOverride) : opts.grpcWebEnabled());
+        info.setGrpcWebEnabled(
+                webOverride != null && !webOverride.isBlank()
+                        ? Boolean.parseBoolean(webOverride)
+                        : opts.grpcWebEnabled());
 
         // Transcoding
         String transcodingOverride = Environment.getSystemPropertyOrEnvironment("GRPC_TRANSCODING_ENABLED", null);
-        info.setTranscodingEnabled(transcodingOverride != null && !transcodingOverride.isBlank() ? Boolean.parseBoolean(transcodingOverride) : opts.transcodingEnabled());
+        info.setTranscodingEnabled(
+                transcodingOverride != null && !transcodingOverride.isBlank()
+                        ? Boolean.parseBoolean(transcodingOverride)
+                        : opts.transcodingEnabled());
 
         // Default connection
         info.setDefaultConnection(opts.defaultConnection());
@@ -109,8 +126,8 @@ public class GrpcPreStartup implements IGuicePreStartup<GrpcPreStartup> {
 
     /** Resolves the normal option key before interpreting the annotation fallback. */
     private static String resolve(String annotationValue, String envKey, String fallback) {
-        return Environment.getSystemPropertyOrEnvironment(envKey,
-                annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
+        return Environment.getSystemPropertyOrEnvironment(
+                envKey, annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
     }
 
     /** Resolves explicit placeholders or a bare configuration name in annotation text. */
@@ -123,7 +140,3 @@ public class GrpcPreStartup implements IGuicePreStartup<GrpcPreStartup> {
         return Integer.MIN_VALUE + 62;
     }
 }
-
-
-
-

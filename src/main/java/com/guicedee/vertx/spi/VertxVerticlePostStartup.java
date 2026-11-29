@@ -17,11 +17,9 @@ import java.util.Map;
  * recursive injector build error.
  */
 @Log4j2
-public class VertxVerticlePostStartup implements IGuicePostStartup<VertxVerticlePostStartup>
-{
+public class VertxVerticlePostStartup implements IGuicePostStartup<VertxVerticlePostStartup> {
     @Override
-    public List<Uni<Boolean>> postLoad()
-    {
+    public List<Uni<Boolean>> postLoad() {
         log.debug("🚀 Deploying Vert.x verticles (post-startup)");
 
         // Deploy verticles - each verticle will register its assigned consumers via VertxConsumersStartup
@@ -29,21 +27,16 @@ public class VertxVerticlePostStartup implements IGuicePostStartup<VertxVerticle
 
         // Convert the verticle deployment futures to Uni so the lifecycle waits for them to complete
         Map<String, Future<?>> verticleFutures = VerticleBuilder.getVerticleFutures();
-        if (!verticleFutures.isEmpty())
-        {
+        if (!verticleFutures.isEmpty()) {
             return verticleFutures.values().stream()
-                    .map(f -> Uni.createFrom().<Boolean>emitter(em ->
-                            f.onComplete(ar -> {
-                                if (ar.succeeded())
-                                {
+                    .map(f -> Uni.createFrom()
+                            .<Boolean>emitter(em -> f.onComplete(ar -> {
+                                if (ar.succeeded()) {
                                     em.complete(true);
-                                }
-                                else
-                                {
+                                } else {
                                     em.fail(ar.cause());
                                 }
-                            })
-                    ))
+                            })))
                     .toList();
         }
 
@@ -57,10 +50,7 @@ public class VertxVerticlePostStartup implements IGuicePostStartup<VertxVerticle
      * @return the ordering value for this post-startup task
      */
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return Integer.MIN_VALUE + 50;
     }
 }
-
-

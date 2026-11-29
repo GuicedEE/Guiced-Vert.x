@@ -27,8 +27,7 @@ import lombok.extern.log4j.Log4j2;
  * </ul>
  */
 @Log4j2
-public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProvider
-{
+public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProvider {
     @Getter
     private static io.vertx.ext.auth.htpasswd.HtpasswdAuth htpasswdAuth;
 
@@ -36,21 +35,18 @@ public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProv
     private static HtpasswdAuthOptions htpasswdAuthOptions;
 
     @Override
-    public AuthenticationProvider getAuthenticationProvider()
-    {
+    public AuthenticationProvider getAuthenticationProvider() {
         ScanResult scanResult = Discovery.scanResult();
         htpasswdAuthOptions = discoverOptions(scanResult);
 
-        if (htpasswdAuthOptions == null)
-        {
+        if (htpasswdAuthOptions == null) {
             log.debug("No @HtpasswdAuthOptions annotation found — htpasswd provider not activated");
             return null;
         }
 
         Vertx vertx = VertXPreStartup.getVertx();
 
-        try
-        {
+        try {
             String path = resolveString("PATH", htpasswdAuthOptions.path(), ".htpasswd");
             boolean plainText = Boolean.parseBoolean(
                     env("PLAIN_TEXT_ENABLED", String.valueOf(htpasswdAuthOptions.plainTextEnabled())));
@@ -62,9 +58,7 @@ public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProv
             htpasswdAuth = io.vertx.ext.auth.htpasswd.HtpasswdAuth.create(vertx, opts);
             log.info("htpasswd authentication provider created: path={}, plainTextEnabled={}", path, plainText);
             return htpasswdAuth;
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             log.error("Failed to create htpasswd authentication provider", e);
             return null;
         }
@@ -72,33 +66,27 @@ public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProv
 
     // ── Annotation discovery ────────────────────────────
 
-    private HtpasswdAuthOptions discoverOptions(ScanResult scanResult)
-    {
+    private HtpasswdAuthOptions discoverOptions(ScanResult scanResult) {
         return Discovery.singleAnnotation(HtpasswdAuthOptions.class).orElse(null);
     }
 
     // ── Env / placeholder helpers ───────────────────────
 
-    private static String env(String property, String defaultValue)
-    {
+    private static String env(String property, String defaultValue) {
         return Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_HTPASSWD_" + property, defaultValue);
     }
 
-    private static String resolveString(String envKey, String annotationValue, String fallback)
-    {
+    private static String resolveString(String envKey, String annotationValue, String fallback) {
         return env(envKey, annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
     }
 
-    public static void reset()
-    {
+    public static void reset() {
         htpasswdAuth = null;
         htpasswdAuthOptions = null;
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return 140;
     }
 }
-

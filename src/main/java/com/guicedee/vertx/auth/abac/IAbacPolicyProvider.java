@@ -21,8 +21,7 @@ import java.util.List;
  * provides IAbacPolicyProvider with MyPolicyProvider;
  * </pre>
  */
-public interface IAbacPolicyProvider extends IDefaultService<IAbacPolicyProvider>
-{
+public interface IAbacPolicyProvider extends IDefaultService<IAbacPolicyProvider> {
     /**
      * Returns the policies to register.
      *
@@ -30,4 +29,3 @@ public interface IAbacPolicyProvider extends IDefaultService<IAbacPolicyProvider
      */
     List<Policy> getPolicies();
 }
-

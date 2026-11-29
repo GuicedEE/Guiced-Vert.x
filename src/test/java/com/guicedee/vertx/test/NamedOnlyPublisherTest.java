@@ -19,7 +19,7 @@ public class NamedOnlyPublisherTest {
 
     /**
      * Publishes a message to the event bus
-     * 
+     *
      * @param message The message to publish
      */
     public void publishMessage(String message) {
@@ -29,7 +29,7 @@ public class NamedOnlyPublisherTest {
 
     /**
      * Sends a message to the event bus and waits for a reply
-     * 
+     *
      * @param message The message to send
      * @return A future that completes with the reply
      */
@@ -44,15 +44,16 @@ public class NamedOnlyPublisherTest {
     public static void main(String[] args) {
         // Initialize the Guice context
         IGuiceContext.instance();
-        
+
         // Get the publisher
         NamedOnlyPublisherTest publisher = IGuiceContext.get(NamedOnlyPublisherTest.class);
-        
+
         // Publish a message
         publisher.publishMessage("Hello from @Named only publisher!");
-        
+
         // Send a message and get a reply
-        publisher.sendMessage("Hello with reply from @Named only publisher!")
+        publisher
+                .sendMessage("Hello with reply from @Named only publisher!")
                 .onSuccess(reply -> log.info("Received reply: {}", reply))
                 .onFailure(error -> log.error("Error sending message", error));
     }

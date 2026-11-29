@@ -22,14 +22,16 @@ import java.util.concurrent.TimeUnit;
  * other components can resolve verticles by package prefix.
  */
 @Log4j2
-public class VerticleBuilder
-{
+public class VerticleBuilder {
     @Getter
     private static final Map<String, io.vertx.core.Verticle> verticlePackages = new TreeMap<>();
+
     @Getter
     private static final Map<String, Future<?>> verticleFutures = new TreeMap<>();
+
     @Getter
     private static final List<String> annotatedPrefixes = new ArrayList<>();
+
     @Getter
     private static final Map<String, Verticle> verticleAnnotations = new TreeMap<>();
 
@@ -52,8 +54,12 @@ public class VerticleBuilder
 
     /** Every hook owns its readiness signal; one hook cannot complete another's work. */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void startHooks(Promise<Void> ready, Vertx vertx, AbstractVerticle verticle,
-                                   String assignedPackage, List<VerticleStartup> startups) {
+    private static void startHooks(
+            Promise<Void> ready,
+            Vertx vertx,
+            AbstractVerticle verticle,
+            String assignedPackage,
+            List<VerticleStartup> startups) {
         List<Future<?>> pending = new ArrayList<>(startups.size());
         for (VerticleStartup startup : startups) {
             Promise<Void> hook = Promise.promise();
@@ -67,7 +73,6 @@ public class VerticleBuilder
         Future.all(pending).<Void>mapEmpty().onComplete(ready);
     }
 
-
     /**
      * Finds and prepares the application's Verticles for deployment.
      * This method scans for all classes annotated with the {@code @Verticle} annotation,
@@ -76,10 +81,8 @@ public class VerticleBuilder
      *
      * @return A map where the key is a package name and the value is the corresponding Verticle instance.
      */
-    public Map<String, io.vertx.core.Verticle> findVerticles()
-    {
-        if (!verticlePackages.isEmpty())
-        {
+    public Map<String, io.vertx.core.Verticle> findVerticles() {
+        if (!verticlePackages.isEmpty()) {
             return verticlePackages;
         }
         Map<String, io.vertx.core.Verticle> map = new HashMap<>();
@@ -92,32 +95,40 @@ public class VerticleBuilder
             Verticle annotation = pkg.getDeclaredAnnotation(Verticle.class);
             if (annotation != null) packageLevelVerticles.put(pkg.getName(), annotation);
         }
-        if (scanResult != null) for (PackageInfo packageInfo : scanResult.getPackageInfo())
-        {
-            AnnotationInfo annotationInfo = packageInfo.getDirectAnnotationInfo(Verticle.class.getName());
-            if (annotationInfo != null)
-            {
-                Verticle reconstructed = reconstructVerticleAnnotation(annotationInfo);
-                packageLevelVerticles.putIfAbsent(packageInfo.getName(), reconstructed);
-                log.debug("Found package-level Verticle: {} - workerPoolName={}", packageInfo.getName(), reconstructed.value());
+        if (scanResult != null)
+            for (PackageInfo packageInfo : scanResult.getPackageInfo()) {
+                AnnotationInfo annotationInfo = packageInfo.getDirectAnnotationInfo(Verticle.class.getName());
+                if (annotationInfo != null) {
+                    Verticle reconstructed = reconstructVerticleAnnotation(annotationInfo);
+                    packageLevelVerticles.putIfAbsent(packageInfo.getName(), reconstructed);
+                    log.debug(
+                            "Found package-level Verticle: {} - workerPoolName={}",
+                            packageInfo.getName(),
+                            reconstructed.value());
+                }
             }
-        }
 
-        if (foundVerticleClasses.isEmpty() && packageLevelVerticles.isEmpty())
-        {
-            //use and configure everything
+        if (foundVerticleClasses.isEmpty() && packageLevelVerticles.isEmpty()) {
+            // use and configure everything
             Set<String> packageNames = Set.of("");
-            map.put("", new AbstractVerticle()
-            {
+            map.put("", new AbstractVerticle() {
                 @Override
-                public void start(Promise<Void> startPromise) throws Exception
-                {
+                public void start(Promise<Void> startPromise) throws Exception {
                     @SuppressWarnings("rawtypes")
                     ServiceLoader<VerticleStartup> startups = ServiceLoader.load(VerticleStartup.class);
-                    startHooks(startPromise, vertx, this, "", startups.stream().map(ServiceLoader.Provider::get)
-                            .filter(a -> packageNames.stream()
-                                    .anyMatch(pkg -> a.getClass().getPackage().getName().startsWith(pkg)))
-                            .toList());
+                    startHooks(
+                            startPromise,
+                            vertx,
+                            this,
+                            "",
+                            startups.stream()
+                                    .map(ServiceLoader.Provider::get)
+                                    .filter(a -> packageNames.stream()
+                                            .anyMatch(pkg -> a.getClass()
+                                                    .getPackage()
+                                                    .getName()
+                                                    .startsWith(pkg)))
+                                    .toList());
                 }
             });
             // Deploy after map fully built (single global verticle)
@@ -126,9 +137,7 @@ public class VerticleBuilder
                 var verticalFuture = VertXPreStartup.getVertx().deployVerticle(value, toDeploymentOptions(null));
                 verticleFutures.put(key, verticalFuture);
             });
-        }
-        else
-        {
+        } else {
             // Collect all annotated verticle package prefixes (including capabilities)
             List<String> allAnnotatedPackages = new ArrayList<>();
 
@@ -136,19 +145,19 @@ public class VerticleBuilder
             // Key = package name, Value = annotation
             Map<String, Verticle> mergedVerticles = new LinkedHashMap<>();
 
-            for (Class<?> classInfo : foundVerticleClasses)
-            {
+            for (Class<?> classInfo : foundVerticleClasses) {
                 var annotation = classInfo.getDeclaredAnnotation(Verticle.class);
-                log.debug("Found Verticle (class-level): {} - {}", classInfo.getPackageName(), classInfo.getSimpleName());
+                log.debug(
+                        "Found Verticle (class-level): {} - {}", classInfo.getPackageName(), classInfo.getSimpleName());
                 mergedVerticles.put(classInfo.getPackageName(), annotation);
             }
 
-            for (var pkgEntry : packageLevelVerticles.entrySet())
-            {
+            for (var pkgEntry : packageLevelVerticles.entrySet()) {
                 String pkgName = pkgEntry.getKey();
-                if (mergedVerticles.containsKey(pkgName))
-                {
-                    log.debug("Skipping package-level Verticle for {} — already claimed by class-level annotation", pkgName);
+                if (mergedVerticles.containsKey(pkgName)) {
+                    log.debug(
+                            "Skipping package-level Verticle for {} — already claimed by class-level annotation",
+                            pkgName);
                     continue;
                 }
                 log.debug("Found Verticle (package-level): {}", pkgName);
@@ -167,13 +176,13 @@ public class VerticleBuilder
             });
 
             // Collect all annotated package keys for building the nested-exclusion filter
-            List<String> allVerticleKeys = sortedEntries.stream().map(Map.Entry::getKey).toList();
+            List<String> allVerticleKeys =
+                    sortedEntries.stream().map(Map.Entry::getKey).toList();
 
             // Track which verticle entries have already started (guard against double-deploy)
             Set<String> startedVerticleKeys = ConcurrentHashMap.newKeySet();
 
-            for (var entry : sortedEntries)
-            {
+            for (var entry : sortedEntries) {
                 String verticlePkgName = entry.getKey();
                 Verticle annotation = entry.getValue();
 
@@ -185,62 +194,66 @@ public class VerticleBuilder
                 // from this verticle's startup filter. A prefix P is "nested" if it starts with
                 // this verticle's package AND is longer (more specific).
                 final List<String> nestedVerticlePrefixes = allVerticleKeys.stream()
-                        .filter(k -> !k.equals(verticlePkgName)
-                                && !k.isEmpty()
-                                && k.startsWith(verticlePkgName))
+                        .filter(k -> !k.equals(verticlePkgName) && !k.isEmpty() && k.startsWith(verticlePkgName))
                         .toList();
 
-                map.put(verticlePkgName, new AbstractVerticle()
-                {
+                map.put(verticlePkgName, new AbstractVerticle() {
                     @Override
-                    public void start(Promise<Void> startPromise) throws Exception
-                    {
+                    public void start(Promise<Void> startPromise) throws Exception {
                         // Name the current thread after the worker pool for observability
-                        String poolName = com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_WORKER_POOL_NAME", annotation.value());
-                        if (poolName != null && !poolName.isEmpty())
-                        {
+                        String poolName = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                                "VERTX_VERTICLE_WORKER_POOL_NAME", annotation.value());
+                        if (poolName != null && !poolName.isEmpty()) {
                             Thread.currentThread().setName(poolName + "-startup");
                         }
 
                         // Guard against double-start
-                        if (!startedVerticleKeys.add(verticlePkgName))
-                        {
+                        if (!startedVerticleKeys.add(verticlePkgName)) {
                             startPromise.tryComplete();
                             return;
                         }
 
                         @SuppressWarnings("rawtypes")
                         ServiceLoader<VerticleStartup> startups = ServiceLoader.load(VerticleStartup.class);
-                        startHooks(startPromise, vertx, this, verticlePkgName, startups.stream().map(ServiceLoader.Provider::get)
-                                .filter(a -> {
-                                    String startupPkg = a.getClass().getPackage().getName();
+                        startHooks(
+                                startPromise,
+                                vertx,
+                                this,
+                                verticlePkgName,
+                                startups.stream()
+                                        .map(ServiceLoader.Provider::get)
+                                        .filter(a -> {
+                                            String startupPkg =
+                                                    a.getClass().getPackage().getName();
 
-                                    // Always allow core vertx SPI startups
-                                    if (startupPkg.startsWith("com.guicedee.vertx.spi"))
-                                    {
-                                        return true;
-                                    }
+                                            // Always allow core vertx SPI startups
+                                            if (startupPkg.startsWith("com.guicedee.vertx.spi")) {
+                                                return true;
+                                            }
 
-                                    // Must match this verticle's package or its capabilities
-                                    boolean matchesThisVerticle = packageNames.stream()
-                                            .anyMatch(startupPkg::startsWith);
-                                    if (!matchesThisVerticle)
-                                    {
-                                        return false;
-                                    }
+                                            // Must match this verticle's package or its capabilities
+                                            boolean matchesThisVerticle =
+                                                    packageNames.stream().anyMatch(startupPkg::startsWith);
+                                            if (!matchesThisVerticle) {
+                                                return false;
+                                            }
 
-                                    // Exclude if a more-specific nested @Verticle claims this startup's package
-                                    boolean claimedByNested = nestedVerticlePrefixes.stream()
-                                            .anyMatch(startupPkg::startsWith);
-                                    return !claimedByNested;
-                                })
-                                // Exclude any startup that was already dispatched by another verticle.
-                                // Core SPI startups (com.guicedee.vertx.spi) are exempt — they are
-                                // designed to run per-verticle with different assignedPackage values
-                                // (e.g. VertxConsumersStartup deploys consumers scoped to each verticle).
-                                .filter(a -> a.getClass().getPackage().getName().startsWith("com.guicedee.vertx.spi")
-                                        || dispatchedStartups.add(a.getClass().getName()))
-                                .toList());
+                                            // Exclude if a more-specific nested @Verticle claims this startup's package
+                                            boolean claimedByNested = nestedVerticlePrefixes.stream()
+                                                    .anyMatch(startupPkg::startsWith);
+                                            return !claimedByNested;
+                                        })
+                                        // Exclude any startup that was already dispatched by another verticle.
+                                        // Core SPI startups (com.guicedee.vertx.spi) are exempt — they are
+                                        // designed to run per-verticle with different assignedPackage values
+                                        // (e.g. VertxConsumersStartup deploys consumers scoped to each verticle).
+                                        .filter(a -> a.getClass()
+                                                        .getPackage()
+                                                        .getName()
+                                                        .startsWith("com.guicedee.vertx.spi")
+                                                || dispatchedStartups.add(
+                                                        a.getClass().getName()))
+                                        .toList());
                     }
                 });
             }
@@ -248,45 +261,52 @@ public class VerticleBuilder
             // Add a default verticle for everything NOT covered by annotated packages
             // Build an immutable snapshot of prefixes to test against
             final List<String> prefixes = List.copyOf(allAnnotatedPackages);
-            map.put("", new AbstractVerticle()
-            {
+            map.put("", new AbstractVerticle() {
                 @Override
-                public void start(Promise<Void> startPromise) throws Exception
-                {
+                public void start(Promise<Void> startPromise) throws Exception {
                     @SuppressWarnings("rawtypes")
                     ServiceLoader<VerticleStartup> startups = ServiceLoader.load(VerticleStartup.class);
-                    startHooks(startPromise, vertx, this, "", startups.stream().map(ServiceLoader.Provider::get)
-                            // Only include startups whose package does NOT start with any annotated prefix
-                            .filter(a -> prefixes.stream().noneMatch(pkg -> !pkg.isEmpty() && a.getClass().getPackage().getName().startsWith(pkg)))
-                            // Exclude any startup already dispatched by a specific verticle.
-                            // Core SPI startups are exempt — they run per-verticle.
-                            .filter(a -> a.getClass().getPackage().getName().startsWith("com.guicedee.vertx.spi")
-                                    || dispatchedStartups.add(a.getClass().getName()))
-                            .toList());
+                    startHooks(
+                            startPromise,
+                            vertx,
+                            this,
+                            "",
+                            startups.stream()
+                                    .map(ServiceLoader.Provider::get)
+                                    // Only include startups whose package does NOT start with any annotated prefix
+                                    .filter(a -> prefixes.stream()
+                                            .noneMatch(pkg -> !pkg.isEmpty()
+                                                    && a.getClass()
+                                                            .getPackage()
+                                                            .getName()
+                                                            .startsWith(pkg)))
+                                    // Exclude any startup already dispatched by a specific verticle.
+                                    // Core SPI startups are exempt — they run per-verticle.
+                                    .filter(a ->
+                                            a.getClass().getPackage().getName().startsWith("com.guicedee.vertx.spi")
+                                                    || dispatchedStartups.add(
+                                                            a.getClass().getName()))
+                                    .toList());
                 }
             });
 
             // Deploy all prepared verticles once after map is complete.
             // Deploy in the same bottom-up order: deepest verticles first, default ("") last.
-            List<String> deployOrder = new ArrayList<>(sortedEntries.stream().map(Map.Entry::getKey).toList());
+            List<String> deployOrder = new ArrayList<>(
+                    sortedEntries.stream().map(Map.Entry::getKey).toList());
             deployOrder.add(""); // default verticle last
-            for (String key : deployOrder)
-            {
+            for (String key : deployOrder) {
                 io.vertx.core.Verticle value = map.get(key);
                 if (value == null) continue;
 
                 DeploymentOptions opts;
-                if (key.isEmpty())
-                {
+                if (key.isEmpty()) {
                     opts = toDeploymentOptions(null);
                     log.info("🚀 Deploying Default Verticle for non-annotated packages");
-                }
-                else
-                {
+                } else {
                     Verticle ann = verticleAnnotations.get(key);
                     opts = ann != null ? toDeploymentOptions(ann) : toDeploymentOptions(null);
-                    log.info("🚀 Deploying Verticle: {} - workerPool={}", key,
-                            ann != null ? ann.value() : "default");
+                    log.info("🚀 Deploying Verticle: {} - workerPool={}", key, ann != null ? ann.value() : "default");
                 }
                 var verticalFuture = VertXPreStartup.getVertx().deployVerticle(value, opts);
                 verticleFutures.put(key, verticalFuture);
@@ -306,8 +326,7 @@ public class VerticleBuilder
      * @param clazz The class to resolve a Verticle annotation for
      * @return An Optional containing the matching Verticle annotation, or empty if none matches
      */
-    public static Optional<Verticle> getVerticleAnnotation(Class<?> clazz)
-    {
+    public static Optional<Verticle> getVerticleAnnotation(Class<?> clazz) {
         String packageName = clazz.getPackageName();
         return verticleAnnotations.entrySet().stream()
                 .filter(entry -> !entry.getKey().isEmpty() && packageName.startsWith(entry.getKey()))
@@ -315,22 +334,15 @@ public class VerticleBuilder
                 .map(Map.Entry::getValue);
     }
 
-
-    private List<String> getAppliedPackageNames(String packageName, Verticle annotation)
-    {
+    private List<String> getAppliedPackageNames(String packageName, Verticle annotation) {
         List<String> packageNames = new ArrayList<>();
         packageNames.add(packageName);
-        if (annotation.capabilities().length == 0)
-        {
-            for (Verticle.Capabilities value : Verticle.Capabilities.values())
-            {
+        if (annotation.capabilities().length == 0) {
+            for (Verticle.Capabilities value : Verticle.Capabilities.values()) {
                 packageNames.add(value.getPackageName());
             }
-        }
-        else
-        {
-            for (Verticle.Capabilities capability : annotation.capabilities())
-            {
+        } else {
+            for (Verticle.Capabilities capability : annotation.capabilities()) {
                 packageNames.add(capability.getPackageName());
             }
         }
@@ -342,86 +354,76 @@ public class VerticleBuilder
      * This is needed because package-level annotations cannot be retrieved via {@code Class.getDeclaredAnnotation()},
      * so we must read the annotation parameter values from ClassGraph's scan results.
      */
-    private Verticle reconstructVerticleAnnotation(AnnotationInfo annotationInfo)
-    {
+    private Verticle reconstructVerticleAnnotation(AnnotationInfo annotationInfo) {
         var params = annotationInfo.getParameterValues();
-        return new Verticle()
-        {
+        return new Verticle() {
             @Override
-            public Class<? extends java.lang.annotation.Annotation> annotationType()
-            {
+            public Class<? extends java.lang.annotation.Annotation> annotationType() {
                 return Verticle.class;
             }
 
             @Override
-            public ThreadingModel threadingModel()
-            {
+            public ThreadingModel threadingModel() {
                 Object val = params.getValue("threadingModel");
-                if (val != null)
-                {
-                    try { return ThreadingModel.valueOf(((io.github.classgraph.AnnotationEnumValue) val).getValueName()); }
-                    catch (IllegalArgumentException ignored) {}
+                if (val != null) {
+                    try {
+                        return ThreadingModel.valueOf(((io.github.classgraph.AnnotationEnumValue) val).getValueName());
+                    } catch (IllegalArgumentException ignored) {
+                    }
                 }
                 return ThreadingModel.EVENT_LOOP;
             }
 
             @Override
-            public int defaultInstances()
-            {
+            public int defaultInstances() {
                 Object val = params.getValue("defaultInstances");
                 return val != null ? ((Number) val).intValue() : 1;
             }
 
             @Override
-            public boolean ha()
-            {
+            public boolean ha() {
                 Object val = params.getValue("ha");
                 return val != null && (Boolean) val;
             }
 
             @Override
-            public String value()
-            {
+            public String value() {
                 Object val = params.getValue("value");
                 return val != null ? val.toString() : "";
             }
 
             @Override
-            public int workerPoolSize()
-            {
+            public int workerPoolSize() {
                 Object val = params.getValue("workerPoolSize");
                 return val != null ? ((Number) val).intValue() : 20;
             }
 
             @Override
-            public long maxWorkerExecuteTime()
-            {
+            public long maxWorkerExecuteTime() {
                 Object val = params.getValue("maxWorkerExecuteTime");
                 return val != null ? ((Number) val).longValue() : 60000;
             }
 
             @Override
-            public TimeUnit maxWorkerExecuteTimeUnit()
-            {
+            public TimeUnit maxWorkerExecuteTimeUnit() {
                 Object val = params.getValue("maxWorkerExecuteTimeUnit");
-                if (val != null)
-                {
-                    try { return TimeUnit.valueOf(((io.github.classgraph.AnnotationEnumValue) val).getValueName()); }
-                    catch (IllegalArgumentException ignored) {}
+                if (val != null) {
+                    try {
+                        return TimeUnit.valueOf(((io.github.classgraph.AnnotationEnumValue) val).getValueName());
+                    } catch (IllegalArgumentException ignored) {
+                    }
                 }
                 return TimeUnit.MILLISECONDS;
             }
 
             @Override
-            public Capabilities[] capabilities()
-            {
+            public Capabilities[] capabilities() {
                 Object val = params.getValue("capabilities");
-                if (val instanceof Object[] arr)
-                {
+                if (val instanceof Object[] arr) {
                     Capabilities[] caps = new Capabilities[arr.length];
-                    for (int i = 0; i < arr.length; i++)
-                    {
-                        caps[i] = Capabilities.valueOf(((io.github.classgraph.AnnotationEnumValue) arr[i]).getValueName());
+                    for (int i = 0; i < arr.length; i++) {
+                        caps[i] = Capabilities.valueOf(
+                                ((io.github.classgraph.AnnotationEnumValue) arr[i]).getValueName());
                     }
                     return caps;
                 }
@@ -430,105 +432,94 @@ public class VerticleBuilder
         };
     }
 
-    private DeploymentOptions toDeploymentOptions(Verticle vertical)
-    {
-        Verticle wrapped = new Verticle()
-        {
+    private DeploymentOptions toDeploymentOptions(Verticle vertical) {
+        Verticle wrapped = new Verticle() {
             @Override
-            public Class<? extends java.lang.annotation.Annotation> annotationType()
-            {
+            public Class<? extends java.lang.annotation.Annotation> annotationType() {
                 return Verticle.class;
             }
 
             @Override
-            public ThreadingModel threadingModel()
-            {
-                String threadingStr = com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_THREADING_MODEL", (vertical == null ? ThreadingModel.EVENT_LOOP : vertical.threadingModel()).name());
-                try
-                {
+            public ThreadingModel threadingModel() {
+                String threadingStr = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                        "VERTX_VERTICLE_THREADING_MODEL",
+                        (vertical == null ? ThreadingModel.EVENT_LOOP : vertical.threadingModel()).name());
+                try {
                     return ThreadingModel.valueOf(threadingStr);
-                }
-                catch (IllegalArgumentException e)
-                {
+                } catch (IllegalArgumentException e) {
                     return (vertical == null ? ThreadingModel.EVENT_LOOP : vertical.threadingModel());
                 }
             }
 
             @Override
-            public int defaultInstances()
-            {
-                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_DEFAULT_INSTANCES", String.valueOf((vertical == null ? 1 : vertical.defaultInstances()))));
+            public int defaultInstances() {
+                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                        "VERTX_VERTICLE_DEFAULT_INSTANCES",
+                        String.valueOf((vertical == null ? 1 : vertical.defaultInstances()))));
             }
 
             @Override
-            public boolean ha()
-            {
-                return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_HA", String.valueOf((vertical == null ? false : vertical.ha()))));
+            public boolean ha() {
+                return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                        "VERTX_VERTICLE_HA", String.valueOf((vertical == null ? false : vertical.ha()))));
             }
 
             @Override
-            public String value()
-            {
-                return com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_WORKER_POOL_NAME", (vertical == null ? "" : vertical.value()));
+            public String value() {
+                return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                        "VERTX_VERTICLE_WORKER_POOL_NAME", (vertical == null ? "" : vertical.value()));
             }
 
             @Override
-            public int workerPoolSize()
-            {
-                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_WORKER_POOL_SIZE", String.valueOf((vertical == null ? 20 : vertical.workerPoolSize()))));
+            public int workerPoolSize() {
+                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                        "VERTX_VERTICLE_WORKER_POOL_SIZE",
+                        String.valueOf((vertical == null ? 20 : vertical.workerPoolSize()))));
             }
 
             @Override
-            public long maxWorkerExecuteTime()
-            {
-                return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_MAX_WORKER_EXECUTE_TIME", String.valueOf((vertical == null ? 60000L : vertical.maxWorkerExecuteTime()))));
+            public long maxWorkerExecuteTime() {
+                return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                        "VERTX_VERTICLE_MAX_WORKER_EXECUTE_TIME",
+                        String.valueOf((vertical == null ? 60000L : vertical.maxWorkerExecuteTime()))));
             }
 
             @Override
-            public TimeUnit maxWorkerExecuteTimeUnit()
-            {
-                String unitStr = com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_MAX_WORKER_EXECUTE_TIME_UNIT", (vertical == null ? TimeUnit.MILLISECONDS : vertical.maxWorkerExecuteTimeUnit()).name());
-                try
-                {
+            public TimeUnit maxWorkerExecuteTimeUnit() {
+                String unitStr = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                        "VERTX_VERTICLE_MAX_WORKER_EXECUTE_TIME_UNIT",
+                        (vertical == null ? TimeUnit.MILLISECONDS : vertical.maxWorkerExecuteTimeUnit()).name());
+                try {
                     return TimeUnit.valueOf(unitStr);
-                }
-                catch (IllegalArgumentException e)
-                {
+                } catch (IllegalArgumentException e) {
                     return (vertical == null ? TimeUnit.MILLISECONDS : vertical.maxWorkerExecuteTimeUnit());
                 }
             }
 
             @Override
-            public Capabilities[] capabilities()
-            {
+            public Capabilities[] capabilities() {
                 return (vertical == null ? new Capabilities[0] : vertical.capabilities());
             }
         };
 
         DeploymentOptions d = new DeploymentOptions();
-        if (wrapped.ha())
-        {
+        if (wrapped.ha()) {
             d.setHa(true);
         }
-        if (wrapped.threadingModel() != ThreadingModel.EVENT_LOOP)
-        {
+        if (wrapped.threadingModel() != ThreadingModel.EVENT_LOOP) {
             d.setThreadingModel(wrapped.threadingModel());
         }
-        if (wrapped.defaultInstances() != 1)
-        {
+        if (wrapped.defaultInstances() != 1) {
             d.setInstances(wrapped.defaultInstances());
         }
-        if (!Strings.isNullOrEmpty(wrapped.value()))
-        {
+        if (!Strings.isNullOrEmpty(wrapped.value())) {
             d.setWorkerPoolName(wrapped.value());
         }
-        if (wrapped.workerPoolSize() != 20)
-        {
+        if (wrapped.workerPoolSize() != 20) {
             d.setWorkerPoolSize(wrapped.workerPoolSize());
         }
         d.setMaxWorkerExecuteTime(wrapped.maxWorkerExecuteTime());
         d.setMaxWorkerExecuteTimeUnit(wrapped.maxWorkerExecuteTimeUnit());
         return d;
     }
-
 }

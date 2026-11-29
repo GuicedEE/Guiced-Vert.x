@@ -3,8 +3,7 @@ package com.guicedee.vertx.auth.oauth2;
 /**
  * OAuth2 grant flow types supported by the provider.
  */
-public enum OAuth2Flow
-{
+public enum OAuth2Flow {
     /**
      * Authorization Code flow — for server-side applications that can
      * maintain a client secret and handle redirects.
@@ -29,4 +28,3 @@ public enum OAuth2Flow
      */
     AUTH_JWT
 }
-

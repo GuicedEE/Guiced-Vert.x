@@ -3,8 +3,7 @@ package com.guicedee.vertx.auth.otp;
 /**
  * The type of OTP (One-Time Password) authentication to use.
  */
-public enum OtpType
-{
+public enum OtpType {
     /**
      * HOTP — HMAC-based One-Time Password (counter-based).
      * Each authentication increments a counter. Suitable for hardware tokens.
@@ -18,4 +17,3 @@ public enum OtpType
      */
     TOTP
 }
-

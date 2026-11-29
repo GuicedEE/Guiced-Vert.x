@@ -75,7 +75,11 @@ public class TestGuiceContext implements IGuiceContext {
                         }
                         // Allow async EventConsumerVerticle deployments time to register
                         // their consumers on the event bus
-                        try { Thread.sleep(200); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                        try {
+                            Thread.sleep(200);
+                        } catch (InterruptedException ignored) {
+                            Thread.currentThread().interrupt();
+                        }
 
                         // Directly register any remaining consumers on the event bus
                         // as a fallback for async verticle deployments that may not have completed
@@ -114,10 +118,17 @@ public class TestGuiceContext implements IGuiceContext {
         if (scanResult == null) {
             synchronized (this) {
                 if (scanResult == null) {
-                    ClassGraph classGraph = new ClassGraph().enableClasspath().enableNonSystemModules()
-                            .enableClassInfo().enableFieldInfo().enableMethodInfo().enableAnnotationInfo()
+                    ClassGraph classGraph = new ClassGraph()
+                            .enableClasspath()
+                            .enableNonSystemModules()
+                            .enableClassInfo()
+                            .enableFieldInfo()
+                            .enableMethodInfo()
+                            .enableAnnotationInfo()
                             .enableStaticFinalFieldConstantInitializerValues()
-                            .ignoreClassVisibility().ignoreFieldVisibility().ignoreMethodVisibility()
+                            .ignoreClassVisibility()
+                            .ignoreFieldVisibility()
+                            .ignoreMethodVisibility()
                             .acceptPackages("com.guicedee");
                     scanResult = classGraph.scan();
                 }
@@ -132,7 +143,8 @@ public class TestGuiceContext implements IGuiceContext {
     }
 
     @Override
-    public <T extends IDefaultService<T>> Set<T> getLoader(Class<T> loaderType, boolean dontInject, ServiceLoader<T> serviceLoader) {
+    public <T extends IDefaultService<T>> Set<T> getLoader(
+            Class<T> loaderType, boolean dontInject, ServiceLoader<T> serviceLoader) {
         return IGuiceContext.loaderToSetNoInjection(serviceLoader);
     }
 
@@ -151,4 +163,3 @@ public class TestGuiceContext implements IGuiceContext {
         return Collections.emptySet();
     }
 }
-

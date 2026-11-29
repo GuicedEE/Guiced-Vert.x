@@ -42,8 +42,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.PACKAGE, ElementType.TYPE})
-public @interface AddressResolverOptions
-{
+public @interface AddressResolverOptions {
 
     // HOSTS FILE CONFIGURATION
 

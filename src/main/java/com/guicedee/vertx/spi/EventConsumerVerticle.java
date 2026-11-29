@@ -18,12 +18,17 @@ public class EventConsumerVerticle extends AbstractVerticle {
     private final Runnable onStop;
     private MessageConsumer<?> consumer;
 
-    public EventConsumerVerticle(String address, VertxEventDefinition definition, Method targetMethod, Class<?> targetClass) {
+    public EventConsumerVerticle(
+            String address, VertxEventDefinition definition, Method targetMethod, Class<?> targetClass) {
         this(address, definition, targetMethod, targetClass, () -> {});
     }
 
-    EventConsumerVerticle(String address, VertxEventDefinition definition, Method targetMethod,
-                          Class<?> targetClass, Runnable onStop) {
+    EventConsumerVerticle(
+            String address,
+            VertxEventDefinition definition,
+            Method targetMethod,
+            Class<?> targetClass,
+            Runnable onStop) {
         this.address = address;
         this.definition = definition;
         this.targetMethod = targetMethod;
@@ -45,25 +50,35 @@ public class EventConsumerVerticle extends AbstractVerticle {
             // If supported in your version, you can enable it here.
 
             consumer.handler(message -> {
-                vertx.runOnContext(v ->
-                    VertxEventRegistry
-                            .dispatch(vertx, message, targetMethod, targetClass, definition)
-                            .subscribe().with(
-                                    ignored -> { /* no-op */ },
-                                    ex -> {
-                                        Throwable cause = (ex instanceof java.lang.reflect.InvocationTargetException && ex.getCause() != null)
-                                                ? ex.getCause() : ex;
-                                        log.error("Error dispatching message for {}: {}", message.address(), cause.getMessage(), cause);
-                                        try {
-                                            message.fail(500, String.valueOf(cause.getMessage()));
-                                        } catch (Throwable ignored2) {
-                                        }
+                vertx.runOnContext(v -> VertxEventRegistry.dispatch(
+                                vertx, message, targetMethod, targetClass, definition)
+                        .subscribe()
+                        .with(
+                                ignored -> {
+                                    /* no-op */
+                                },
+                                ex -> {
+                                    Throwable cause = (ex instanceof java.lang.reflect.InvocationTargetException
+                                                    && ex.getCause() != null)
+                                            ? ex.getCause()
+                                            : ex;
+                                    log.error(
+                                            "Error dispatching message for {}: {}",
+                                            message.address(),
+                                            cause.getMessage(),
+                                            cause);
+                                    try {
+                                        message.fail(500, String.valueOf(cause.getMessage()));
+                                    } catch (Throwable ignored2) {
                                     }
-                            )
-                );
+                                }));
             });
 
-            log.debug("Registered consumer on address '{}' in verticle {} (localOnly={})", address, this.getClass().getSimpleName(), localOnly);
+            log.debug(
+                    "Registered consumer on address '{}' in verticle {} (localOnly={})",
+                    address,
+                    this.getClass().getSimpleName(),
+                    localOnly);
             consumer.completion().onComplete(startPromise);
         } catch (Throwable t) {
             log.error("Failed to start EventConsumerVerticle for {}", address, t);

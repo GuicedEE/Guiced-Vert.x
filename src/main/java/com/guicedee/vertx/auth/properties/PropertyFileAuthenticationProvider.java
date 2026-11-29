@@ -26,14 +26,12 @@ import lombok.extern.log4j.Log4j2;
  * </ul>
  */
 @Log4j2
-public class PropertyFileAuthenticationProvider implements IGuicedAuthenticationProvider
-{
+public class PropertyFileAuthenticationProvider implements IGuicedAuthenticationProvider {
     /**
      * Default Constructor for PropertyFileAuthenticationProvider
      */
-    public PropertyFileAuthenticationProvider()
-    {
-        //No config required
+    public PropertyFileAuthenticationProvider() {
+        // No config required
     }
 
     @Getter
@@ -43,13 +41,11 @@ public class PropertyFileAuthenticationProvider implements IGuicedAuthentication
     private static PropertyFileAuthOptions propertyFileAuthOptions;
 
     @Override
-    public AuthenticationProvider getAuthenticationProvider()
-    {
+    public AuthenticationProvider getAuthenticationProvider() {
         ScanResult scanResult = Discovery.scanResult();
         propertyFileAuthOptions = discoverOptions(scanResult);
 
-        if (propertyFileAuthOptions == null)
-        {
+        if (propertyFileAuthOptions == null) {
             log.debug("No @PropertyFileAuthOptions annotation found — property file provider not activated");
             return null;
         }
@@ -57,34 +53,28 @@ public class PropertyFileAuthenticationProvider implements IGuicedAuthentication
         Vertx vertx = VertXPreStartup.getVertx();
         String path = resolvePath(propertyFileAuthOptions);
 
-        if (path.isBlank())
-        {
+        if (path.isBlank()) {
             log.error("@PropertyFileAuthOptions found but path is empty");
             return null;
         }
 
-        try
-        {
+        try {
             propertyFileAuth = io.vertx.ext.auth.properties.PropertyFileAuthentication.create(vertx, path);
             log.info("Property file authentication provider created: path={}", path);
             return propertyFileAuth;
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             log.error("Failed to create property file authentication provider from: {}", path, e);
             return null;
         }
     }
 
-    static String resolvePath(PropertyFileAuthOptions ann)
-    {
+    static String resolvePath(PropertyFileAuthOptions ann) {
         return Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_PROPERTIES_PATH", ann.path());
     }
 
     // ── Annotation discovery ────────────────────────────
 
-    private PropertyFileAuthOptions discoverOptions(ScanResult scanResult)
-    {
+    private PropertyFileAuthOptions discoverOptions(ScanResult scanResult) {
         return Discovery.singleAnnotation(PropertyFileAuthOptions.class).orElse(null);
     }
 
@@ -93,16 +83,13 @@ public class PropertyFileAuthenticationProvider implements IGuicedAuthentication
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset()
-    {
+    public static void reset() {
         propertyFileAuth = null;
         propertyFileAuthOptions = null;
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return 120;
     }
 }
-

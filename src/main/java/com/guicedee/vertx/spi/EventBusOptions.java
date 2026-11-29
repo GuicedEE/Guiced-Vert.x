@@ -24,8 +24,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.PACKAGE, ElementType.TYPE})
-public @interface EventBusOptions
-{
+public @interface EventBusOptions {
 
     /**
      * The public cluster host of the Event Bus, used for network accessibility
@@ -124,5 +123,4 @@ public @interface EventBusOptions
      * @return the client authentication method (default: {@link io.vertx.core.http.ClientAuth#NONE})
      */
     String clientAuth() default "NONE";
-
 }

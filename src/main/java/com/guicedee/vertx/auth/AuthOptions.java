@@ -23,8 +23,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface AuthOptions
-{
+public @interface AuthOptions {
     // ── Chain Strategy ────────────────────────────────
 
     /**
@@ -78,8 +77,7 @@ public @interface AuthOptions
     /**
      * How multiple authentication providers are combined.
      */
-    enum ChainMode
-    {
+    enum ChainMode {
         /**
          * At least one provider must authenticate successfully.
          */
@@ -90,4 +88,3 @@ public @interface AuthOptions
         ALL
     }
 }
-

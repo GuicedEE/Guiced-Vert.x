@@ -29,8 +29,7 @@ import lombok.extern.log4j.Log4j2;
  * </ul>
  */
 @Log4j2
-public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider
-{
+public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider {
     @Getter
     private static io.vertx.ext.auth.ldap.LdapAuthentication ldapAuth;
 
@@ -38,28 +37,25 @@ public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider
     private static LdapAuthOptions ldapAuthOptions;
 
     @Override
-    public AuthenticationProvider getAuthenticationProvider()
-    {
+    public AuthenticationProvider getAuthenticationProvider() {
         ScanResult scanResult = Discovery.scanResult();
         ldapAuthOptions = discoverOptions(scanResult);
 
-        if (ldapAuthOptions == null)
-        {
+        if (ldapAuthOptions == null) {
             log.debug("No @LdapAuthOptions annotation found — LDAP provider not activated");
             return null;
         }
 
         Vertx vertx = VertXPreStartup.getVertx();
 
-        try
-        {
+        try {
             String url = resolveString("URL", ldapAuthOptions.url(), "");
             String authQuery = resolveString("AUTHENTICATION_QUERY", ldapAuthOptions.authenticationQuery(), "");
-            String mechanism = resolveString("AUTHENTICATION_MECHANISM", ldapAuthOptions.authenticationMechanism(), "simple");
+            String mechanism =
+                    resolveString("AUTHENTICATION_MECHANISM", ldapAuthOptions.authenticationMechanism(), "simple");
             String referral = resolveString("REFERRAL", ldapAuthOptions.referral(), "follow");
 
-            if (url.isBlank() || authQuery.isBlank())
-            {
+            if (url.isBlank() || authQuery.isBlank()) {
                 log.error("@LdapAuthOptions requires url and authenticationQuery — both must be non-empty");
                 return null;
             }
@@ -71,12 +67,14 @@ public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider
                     .setReferral(referral);
 
             ldapAuth = io.vertx.ext.auth.ldap.LdapAuthentication.create(vertx, opts);
-            log.info("LDAP authentication provider created: url={}, query={}, mechanism={}, referral={}",
-                    url, authQuery, mechanism, referral);
+            log.info(
+                    "LDAP authentication provider created: url={}, query={}, mechanism={}, referral={}",
+                    url,
+                    authQuery,
+                    mechanism,
+                    referral);
             return ldapAuth;
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             log.error("Failed to create LDAP authentication provider", e);
             return null;
         }
@@ -84,28 +82,25 @@ public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider
 
     // ── Annotation discovery ────────────────────────────
 
-    private LdapAuthOptions discoverOptions(ScanResult scanResult)
-    {
+    private LdapAuthOptions discoverOptions(ScanResult scanResult) {
         return Discovery.singleAnnotation(LdapAuthOptions.class).orElse(null);
     }
 
     // ── Env / placeholder helpers ───────────────────────
 
-    private static String resolveString(String envKey, String annotationValue, String fallback)
-    {
-        return Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_LDAP_" + envKey, annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
+    private static String resolveString(String envKey, String annotationValue, String fallback) {
+        return Environment.getSystemPropertyOrEnvironment(
+                "VERTX_AUTH_LDAP_" + envKey,
+                annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
     }
 
-    public static void reset()
-    {
+    public static void reset() {
         ldapAuth = null;
         ldapAuthOptions = null;
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return 130;
     }
 }
-

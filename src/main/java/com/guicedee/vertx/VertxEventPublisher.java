@@ -25,7 +25,6 @@ public class VertxEventPublisher<T> {
     private final String address;
     private final VertxEventDefinition eventDefinition;
 
-
     /**
      * The reference type of the generic parameter T
      */
@@ -173,8 +172,7 @@ public class VertxEventPublisher<T> {
             }
             String codecName = getCodecName(message);
             if (codecName != null) options.setCodecName(codecName);
-            return vertx.eventBus().request(address, message, options)
-                    .map(reply -> (R) reply.body());
+            return vertx.eventBus().request(address, message, options).map(reply -> (R) reply.body());
         } catch (Exception e) {
             log.error("Error performing request", e);
             return Future.failedFuture(e);
@@ -198,8 +196,7 @@ public class VertxEventPublisher<T> {
                 long configured = eventDefinition.options().timeoutMs();
                 if (configured > 0) options.setSendTimeout(configured);
             }
-            return vertx.eventBus().request(address, message, options)
-                    .map(reply -> (R) reply.body());
+            return vertx.eventBus().request(address, message, options).map(reply -> (R) reply.body());
         } catch (Exception e) {
             log.error("Error performing request with options", e);
             return Future.failedFuture(e);
@@ -272,7 +269,6 @@ public class VertxEventPublisher<T> {
         }
         return dst;
     }
-
 
     /**
      * Request/reply with headers and timeout.
