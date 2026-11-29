@@ -34,7 +34,7 @@ Guice-first integration layer for **Vert.x 5**. Bootstraps Vert.x from the [Guic
 <summary>Gradle (Kotlin DSL)</summary>
 
 ```kotlin
-implementation("guiced.net:vertx:2.6.0")
+implementation("guiced.net:vertx:2.7.0-SNAPSHOT")
 ```
 </details>
 
