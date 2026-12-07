@@ -52,8 +52,6 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
             if (closing != null) {
                 if (!closing.isComplete()) return List.of(Future.failedFuture("Vertx is still stopping"));
                 closing = null;
-                starting = null;
-                resourceClosing = null;
             }
             if (starting != null) return List.of(starting.map(true));
             if (vertx != null) return List.of(Future.succeededFuture(true));
@@ -536,6 +534,8 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
         stopped.onComplete(result -> {
             synchronized (VertXPreStartup.class) {
                 vertx = null;
+                starting = null;
+                resourceClosing = null;
                 VertxEventRegistry.reset();
                 VerticleBuilder.reset();
                 CodecRegistry.reset();
