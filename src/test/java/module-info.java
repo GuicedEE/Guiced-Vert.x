@@ -27,7 +27,8 @@ open module guiced.vertx.test {
     uses io.vertx.core.spi.JsonFactory;
 
     provides com.guicedee.vertx.spi.VertxConfigurator with
-            com.guicedee.vertx.test.EnvironmentOptionsObserver;
+            com.guicedee.vertx.test.EnvironmentOptionsObserver,
+            com.guicedee.vertx.test.LifecycleFixtureConfigurator;
 
     uses com.guicedee.client.services.lifecycle.IGuicePreDestroy;
 

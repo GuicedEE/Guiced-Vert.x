@@ -1,1 +1,2 @@
 com.guicedee.vertx.test.EnvironmentOptionsObserver
+com.guicedee.vertx.test.LifecycleFixtureConfigurator
