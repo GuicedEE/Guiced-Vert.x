@@ -30,7 +30,6 @@ module com.guicedee.vertx {
     requires transitive com.guicedee.client;
     requires transitive org.apache.logging.log4j;
     requires transitive io.smallrye.mutiny;
-    requires transitive jakarta.cdi;
     requires static lombok;
 
     exports com.guicedee.vertx.spi;
