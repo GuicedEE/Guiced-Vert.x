@@ -34,4 +34,9 @@ open module guiced.vertx.test {
 
     provides com.guicedee.client.services.IGuiceProvider with
             com.guicedee.vertx.test.TestGuiceProvider;
+
+    provides com.guicedee.client.services.IGuiceDiscovery with
+            com.guicedee.vertx.test.TestFixtureDiscovery;
+
+    provides com.guicedee.vertx.spi.VerticleStartup with fixtures.vertx.worker.WorkerStartup;
 }

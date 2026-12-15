@@ -40,6 +40,7 @@
         <project.scm.nameUrl>/GuicedEE/Guiced-Vert.x</project.scm.nameUrl>
         <ignore.moditect>true</ignore.moditect>
         <flatten.pom>false</flatten.pom>
+        <jacocoArgLine></jacocoArgLine>
     </properties>
     <dependencies>
         <dependency>
@@ -225,11 +226,38 @@
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.16</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                        <configuration>
+                            <propertyName>jacocoArgLine</propertyName>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <formats>
+                                <format>XML</format>
+                            </formats>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <useModulePath>true</useModulePath>
-                    <argLine>--add-opens com.guicedee.vertx/com.guicedee.vertx.spi=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.grpc=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.redis=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.auth.oauth2=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.auth.jwt=guiced.vertx.test</argLine>
+                    <argLine>@{jacocoArgLine} --add-opens com.guicedee.vertx/com.guicedee.vertx.spi=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.grpc=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.redis=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.auth.oauth2=guiced.vertx.test --add-opens com.guicedee.vertx/com.guicedee.vertx.auth.jwt=guiced.vertx.test</argLine>
                     <!-- Integration classes bootstrap different process-wide Guice/Vert.x
                          configurations; each must start with a fresh context. -->
                     <reuseForks>false</reuseForks>
