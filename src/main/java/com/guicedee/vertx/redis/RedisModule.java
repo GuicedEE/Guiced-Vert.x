@@ -102,60 +102,7 @@ public abstract class RedisModule<J extends RedisModule<J>> extends AbstractModu
 
         try {
             Vertx vertx = VertXPreStartup.getVertx();
-            if (vertx == null) {
-                log.error("❌ Vert.x instance is not available. Cannot create Redis client.");
-                return;
-            }
-
-            // Build Redis options
-            io.vertx.redis.client.RedisOptions options = new io.vertx.redis.client.RedisOptions();
-
-            // Set client type
-            switch (info.getRedisMode()) {
-                case STANDALONE -> options.setType(RedisClientType.STANDALONE);
-                case SENTINEL -> options.setType(RedisClientType.SENTINEL);
-                case CLUSTER -> options.setType(RedisClientType.CLUSTER);
-                case REPLICATION -> options.setType(RedisClientType.REPLICATION);
-            }
-
-            // Set connection string(s)
-            options.addConnectionString(withDatabase(info.getConnectionString(), info.getDatabase()));
-            for (String endpoint : info.getEndpoints()) {
-                options.addConnectionString(withDatabase(endpoint, info.getDatabase()));
-            }
-
-            // Pool configuration
-            options.setMaxPoolSize(info.getMaxPoolSize());
-            options.setMaxPoolWaiting(info.getMaxWaitingHandlers());
-
-            // Sentinel master name
-            if (info.getRedisMode() == RedisConnectionInfo.RedisMode.SENTINEL) {
-                options.setMasterName(info.getMasterName());
-            }
-
-            // Password
-            if (info.getPassword() != null && !info.getPassword().isBlank()) {
-                options.setPassword(info.getPassword());
-            }
-
-            // Protocol version
-            if (info.getPreferredProtocol() != null) {
-                switch (info.getPreferredProtocol()) {
-                    case RESP2 -> options.setPreferredProtocolVersion(ProtocolVersion.RESP2);
-                    case RESP3 -> options.setPreferredProtocolVersion(ProtocolVersion.RESP3);
-                }
-            }
-
-            // TLS configuration
-            if (info.isTlsEnabled()) {
-                NetClientOptions netOptions = options.getNetClientOptions();
-                netOptions.setSsl(true);
-                if (info.getTrustCertPath() != null && !info.getTrustCertPath().isBlank()) {
-                    netOptions.setTrustOptions(new PemTrustOptions().addCertPath(info.getTrustCertPath()));
-                }
-                netOptions.setHostnameVerificationAlgorithm(
-                        info.getHostnameVerificationAlgorithm() != null ? info.getHostnameVerificationAlgorithm() : "");
-            }
+            var options = connectionOptions(info);
 
             // Create the Redis client
             Redis redisClient = Redis.createClient(vertx, options);
@@ -181,9 +128,63 @@ public abstract class RedisModule<J extends RedisModule<J>> extends AbstractModu
                     info.getName(),
                     info.isDefaultConnection() ? " [default]" : "");
 
-        } catch (Throwable t) {
+        } catch (RuntimeException t) {
             log.error("❌ Failed to create Redis client for '{}': {}", info.getName(), t.getMessage(), t);
         }
+    }
+
+    private static io.vertx.redis.client.RedisOptions connectionOptions(RedisConnectionInfo info) {
+        // Build Redis options
+        io.vertx.redis.client.RedisOptions options = new io.vertx.redis.client.RedisOptions();
+
+        // Set client type
+        switch (info.getRedisMode()) {
+            case STANDALONE -> options.setType(RedisClientType.STANDALONE);
+            case SENTINEL -> options.setType(RedisClientType.SENTINEL);
+            case CLUSTER -> options.setType(RedisClientType.CLUSTER);
+            case REPLICATION -> options.setType(RedisClientType.REPLICATION);
+        }
+
+        // Set connection string(s)
+        options.addConnectionString(withDatabase(info.getConnectionString(), info.getDatabase()));
+        for (String endpoint : info.getEndpoints()) {
+            options.addConnectionString(withDatabase(endpoint, info.getDatabase()));
+        }
+
+        // Pool configuration
+        options.setMaxPoolSize(info.getMaxPoolSize());
+        options.setMaxPoolWaiting(info.getMaxWaitingHandlers());
+
+        // Sentinel master name
+        if (info.getRedisMode() == RedisConnectionInfo.RedisMode.SENTINEL) {
+            options.setMasterName(info.getMasterName());
+        }
+
+        // Password
+        if (info.getPassword() != null && !info.getPassword().isBlank()) {
+            options.setPassword(info.getPassword());
+        }
+
+        // Protocol version
+        if (info.getPreferredProtocol() != null) {
+            switch (info.getPreferredProtocol()) {
+                case RESP2 -> options.setPreferredProtocolVersion(ProtocolVersion.RESP2);
+                case RESP3 -> options.setPreferredProtocolVersion(ProtocolVersion.RESP3);
+            }
+        }
+
+        // TLS configuration
+        if (info.isTlsEnabled()) {
+            NetClientOptions netOptions = options.getNetClientOptions();
+            netOptions.setSsl(true);
+            if (info.getTrustCertPath() != null && !info.getTrustCertPath().isBlank()) {
+                netOptions.setTrustOptions(new PemTrustOptions().addCertPath(info.getTrustCertPath()));
+            }
+            netOptions.setHostnameVerificationAlgorithm(
+                    info.getHostnameVerificationAlgorithm() != null ? info.getHostnameVerificationAlgorithm() : "");
+        }
+
+        return options;
     }
 
     @Override
@@ -192,7 +193,7 @@ public abstract class RedisModule<J extends RedisModule<J>> extends AbstractModu
             try {
                 client.close();
                 log.info("🛑 Redis client closed");
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 log.debug("⚠️ Redis client close failed: {}", t.getMessage());
             }
         }

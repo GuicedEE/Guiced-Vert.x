@@ -64,64 +64,36 @@ public class GrpcPreStartup implements IGuicePreStartup<GrpcPreStartup> {
         // Host
         info.setHost(resolve(opts.host(), "GRPC_HOST", "0.0.0.0"));
 
-        // Port
-        String portOverride = Environment.getSystemPropertyOrEnvironment("GRPC_PORT", null);
-        info.setPort(portOverride != null && !portOverride.isBlank() ? Integer.parseInt(portOverride) : opts.port());
-
-        // TLS
-        String tlsOverride = Environment.getSystemPropertyOrEnvironment("GRPC_TLS_ENABLED", null);
-        info.setTlsEnabled(
-                tlsOverride != null && !tlsOverride.isBlank() ? Boolean.parseBoolean(tlsOverride) : opts.tlsEnabled());
-
+        info.setPort(intOption("GRPC_PORT", opts.port()));
+        info.setTlsEnabled(booleanOption("GRPC_TLS_ENABLED", opts.tlsEnabled()));
         String certPath = resolve(opts.tlsCertPath(), "GRPC_TLS_CERT_PATH", "");
         if (!certPath.isBlank()) {
             info.setTlsCertPath(certPath);
         }
-
         String keyPath = resolve(opts.tlsKeyPath(), "GRPC_TLS_KEY_PATH", "");
         if (!keyPath.isBlank()) {
             info.setTlsKeyPath(keyPath);
         }
-
-        // Max message size
-        String maxMsgOverride = Environment.getSystemPropertyOrEnvironment("GRPC_MAX_MESSAGE_SIZE", null);
-        info.setMaxMessageSize(
-                maxMsgOverride != null && !maxMsgOverride.isBlank()
-                        ? Integer.parseInt(maxMsgOverride)
-                        : opts.maxMessageSize());
-
-        // Deadline propagation
-        String deadlineOverride = Environment.getSystemPropertyOrEnvironment("GRPC_DEADLINE_PROPAGATION", null);
-        info.setDeadlinePropagation(
-                deadlineOverride != null && !deadlineOverride.isBlank()
-                        ? Boolean.parseBoolean(deadlineOverride)
-                        : opts.deadlinePropagation());
-
-        // Schedule deadline automatically
-        String scheduleOverride = Environment.getSystemPropertyOrEnvironment("GRPC_SCHEDULE_DEADLINE", null);
-        info.setScheduleDeadlineAutomatically(
-                scheduleOverride != null && !scheduleOverride.isBlank()
-                        ? Boolean.parseBoolean(scheduleOverride)
-                        : opts.scheduleDeadlineAutomatically());
-
-        // gRPC-Web
-        String webOverride = Environment.getSystemPropertyOrEnvironment("GRPC_WEB_ENABLED", null);
-        info.setGrpcWebEnabled(
-                webOverride != null && !webOverride.isBlank()
-                        ? Boolean.parseBoolean(webOverride)
-                        : opts.grpcWebEnabled());
-
-        // Transcoding
-        String transcodingOverride = Environment.getSystemPropertyOrEnvironment("GRPC_TRANSCODING_ENABLED", null);
-        info.setTranscodingEnabled(
-                transcodingOverride != null && !transcodingOverride.isBlank()
-                        ? Boolean.parseBoolean(transcodingOverride)
-                        : opts.transcodingEnabled());
+        info.setMaxMessageSize(intOption("GRPC_MAX_MESSAGE_SIZE", opts.maxMessageSize()));
+        info.setDeadlinePropagation(booleanOption("GRPC_DEADLINE_PROPAGATION", opts.deadlinePropagation()));
+        info.setScheduleDeadlineAutomatically(booleanOption("GRPC_SCHEDULE_DEADLINE", opts.scheduleDeadlineAutomatically()));
+        info.setGrpcWebEnabled(booleanOption("GRPC_WEB_ENABLED", opts.grpcWebEnabled()));
+        info.setTranscodingEnabled(booleanOption("GRPC_TRANSCODING_ENABLED", opts.transcodingEnabled()));
 
         // Default connection
         info.setDefaultConnection(opts.defaultConnection());
 
         return info;
+    }
+
+    private static int intOption(String key, int fallback) {
+        String value = Environment.getSystemPropertyOrEnvironment(key, null);
+        return value == null || value.isBlank() ? fallback : Integer.parseInt(value);
+    }
+
+    private static boolean booleanOption(String key, boolean fallback) {
+        String value = Environment.getSystemPropertyOrEnvironment(key, null);
+        return value == null || value.isBlank() ? fallback : Boolean.parseBoolean(value);
     }
 
     /** Resolves the normal option key before interpreting the annotation fallback. */

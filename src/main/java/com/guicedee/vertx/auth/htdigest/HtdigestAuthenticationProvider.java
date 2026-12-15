@@ -8,10 +8,8 @@ import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthenticationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Vertx;
 import io.vertx.ext.auth.authentication.AuthenticationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -27,16 +25,25 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 public class HtdigestAuthenticationProvider implements IGuicedAuthenticationProvider {
-    @Getter
     private static io.vertx.ext.auth.htdigest.HtdigestAuth htdigestAuth;
 
-    @Getter
+    public static synchronized io.vertx.ext.auth.htdigest.HtdigestAuth getHtdigestAuth() {
+        return htdigestAuth;
+    }
+
     private static HtdigestAuthOptions htdigestAuthOptions;
+
+    public static synchronized HtdigestAuthOptions getHtdigestAuthOptions() {
+        return htdigestAuthOptions;
+    }
 
     @Override
     public AuthenticationProvider getAuthenticationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        htdigestAuthOptions = discoverOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthenticationProvider initializeProvider() {
+        htdigestAuthOptions = Discovery.singleAnnotation(HtdigestAuthOptions.class).orElse(null);
 
         if (htdigestAuthOptions == null) {
             log.debug("No @HtdigestAuthOptions annotation found — htdigest provider not activated");
@@ -60,11 +67,7 @@ public class HtdigestAuthenticationProvider implements IGuicedAuthenticationProv
         return Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_HTDIGEST_PATH", ann.path());
     }
 
-    private HtdigestAuthOptions discoverOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(HtdigestAuthOptions.class).orElse(null);
-    }
-
-    public static void reset() {
+    public static synchronized void reset() {
         htdigestAuth = null;
         htdigestAuthOptions = null;
     }

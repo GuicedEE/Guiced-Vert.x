@@ -25,6 +25,7 @@ import lombok.extern.log4j.Log4j2;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -238,149 +239,95 @@ public class VertxEventRegistry {
             log.debug("scanAndRegisterEvents() already completed, skipping re-scan");
             return;
         }
-        log.trace("Scanning for Vertx event consumers and publishers");
-
-        // Scan for classes with @VertxEventDefinition annotation
-        var consumerClasses = Discovery.annotatedClasses(VertxEventDefinition.class).stream()
+        Discovery.annotatedClasses(VertxEventDefinition.class).stream()
                 .filter(Discovery::isConcrete)
-                .toList();
-
-        log.trace("📋 Found {} consumer classes with @VertxEventDefinition", consumerClasses.size());
-
-        for (var consumerClassInfo : consumerClasses) {
-            try {
-                Class consumerClass = consumerClassInfo;
-                VertxEventDefinition eventDefinition = wrapEventDefinition(
-                        (VertxEventDefinition) consumerClass.getAnnotation(VertxEventDefinition.class));
-                String address = eventDefinition.value();
-
-                log.info(
-                        "Registering Vertx event consumer class {} for address: {}",
-                        consumerClass.getSimpleName(),
-                        address);
-                eventConsumerDefinitions.put(address, eventDefinition);
-                eventConsumerClass.put(address, consumerClass);
-
-                // Look for a consume method that takes a Message parameter
-                try {
-                    Method consumeMethod = consumerClass.getMethod("consume", Message.class);
-                    if (consumeMethod != null) {
-                        // Extract the parameter type from the consume method
-                        Parameter[] parameters = consumeMethod.getParameters();
-                        if (parameters.length > 0 && Message.class.isAssignableFrom(parameters[0].getType())) {
-                            Type paramType = parameters[0].getParameterizedType();
-                            if (paramType instanceof ParameterizedType) {
-                                ParameterizedType parameterizedType = (ParameterizedType) paramType;
-                                Type[] typeArgs = parameterizedType.getActualTypeArguments();
-                                if (typeArgs.length > 0) {
-                                    Type consumerType = typeArgs[0];
-                                    log.trace(
-                                            "Found reference type {} for consumer at address: {}",
-                                            consumerType.getTypeName(),
-                                            address);
-                                    eventConsumerReferenceTypes.put(address, consumerType);
-                                }
-                            }
-                        }
-                    }
-                } catch (NoSuchMethodException e) {
-                    // No consume method found, that's okay
-                    log.trace("No consume method found for class {}", consumerClass.getName());
-                }
-            } catch (Exception e) {
-                log.error("Error registering Vertx event consumer", e);
-            }
-        }
-
-        // Scan for methods annotated with @VertxEventDefinition
-        var methodConsumerClasses = Discovery.classesWithMethodAnnotation(VertxEventDefinition.class).stream()
+                .forEach(VertxEventRegistry::scanConsumerClass);
+        Discovery.classesWithMethodAnnotation(VertxEventDefinition.class).stream()
                 .filter(Discovery::isConcrete)
-                .toList();
+                .forEach(VertxEventRegistry::scanConsumerMethods);
 
-        for (var classInfo : methodConsumerClasses) {
-            try {
-                Class<?> clazz = classInfo;
-                for (Method method : clazz.getDeclaredMethods()) {
-                    VertxEventDefinition eventDefinition =
-                            wrapEventDefinition(method.getAnnotation(VertxEventDefinition.class));
-                    if (eventDefinition != null) {
-                        String address = eventDefinition.value();
-
-                        log.trace("Registering Vertx event consumer method for address: {}", address);
-                        eventConsumerDefinitions.put(address, eventDefinition);
-                        eventConsumerMethods.put(address, method);
-                        eventConsumerMethodClasses.put(address, clazz);
-
-                        // Extract the reference type from the method parameters
-                        Parameter[] parameters = method.getParameters();
-                        for (Parameter param : parameters) {
-                            // Skip Message parameters
-                            if (Message.class.isAssignableFrom(param.getType())) {
-                                continue;
-                            }
-
-                            // Get the parameter type
-                            Type paramType = param.getParameterizedType();
-                            if (paramType != null) {
-                                log.trace(
-                                        "Found reference type {} for method consumer at address: {}",
-                                        paramType.getTypeName(),
-                                        address);
-                                eventConsumerReferenceTypes.put(address, paramType);
-                                break; // Use the first non-Message parameter
-                            }
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                log.error("Error registering Vertx event consumer method", e);
-            }
-        }
-
-        // Scan for classes with fields annotated with @VertxEventDefinition or @Named
         var publisherClasses = new java.util.LinkedHashSet<Class<?>>();
         publisherClasses.addAll(Discovery.classesWithFieldAnnotation(VertxEventDefinition.class));
         publisherClasses.addAll(Discovery.classesWithFieldAnnotation(com.google.inject.name.Named.class));
+        publisherClasses.forEach(VertxEventRegistry::scanPublisherFields);
+    }
 
-        for (var classInfo : publisherClasses) {
-            try {
-                Class<?> clazz = classInfo;
-                for (Field field : clazz.getDeclaredFields()) {
-                    // Check if field type is VertxEventPublisher
-                    if (field.getType().equals(VertxEventPublisher.class)) {
-                        String address = null;
-                        VertxEventDefinition eventDefinition =
-                                wrapEventDefinition(field.getAnnotation(VertxEventDefinition.class));
+    private static void scanConsumerClass(Class<?> consumerClass) {
+        try {
+            var definition = wrapEventDefinition(consumerClass.getAnnotation(VertxEventDefinition.class));
+            String address = definition.value();
+            eventConsumerDefinitions.put(address, definition);
+            eventConsumerClass.put(address, consumerClass);
+            scanConsumerBodyType(consumerClass, address);
+        } catch (RuntimeException failure) {
+            log.error("Error registering Vert.x consumer class {}", consumerClass.getName(), failure);
+        }
+    }
 
-                        // If @VertxEventDefinition is present, use its value as address
-                        if (eventDefinition != null) {
-                            address = eventDefinition.value();
-                        }
-                        // Otherwise, check for @Named annotation
-                        else {
-                            com.google.inject.name.Named named =
-                                    field.getAnnotation(com.google.inject.name.Named.class);
-                            if (named != null) {
-                                address = named.value();
-                                // Create a default event definition
-                                eventDefinition = createDefaultEventDefinition(address);
-                            }
-                        }
-
-                        if (address != null) {
-                            if (!eventPublisherKeys.containsKey(address)) {
-                                log.trace("Registering Vertx event publisher for address: {}", address);
-                                eventPublisherDefinitions.put(address, eventDefinition);
-                                // Extract the generic type parameter
-                                Type genericType = field.getGenericType();
-                                eventPublisherKeys.put(address, createGuiceKey(genericType, address));
-                            }
-                        }
-                    }
+    private static void scanConsumerBodyType(Class<?> consumerClass, String address) {
+        try {
+            Method consume = consumerClass.getMethod("consume", Message.class);
+            if (consume.getGenericParameterTypes()[0] instanceof ParameterizedType messageType) {
+                Type[] arguments = messageType.getActualTypeArguments();
+                if (arguments.length > 0) {
+                    eventConsumerReferenceTypes.put(address, arguments[0]);
                 }
-            } catch (Exception e) {
-                log.error("Error registering Vertx event publisher", e);
             }
+        } catch (NoSuchMethodException absent) {
+            log.trace("No consume(Message) method found on {}", consumerClass.getName());
+        }
+    }
+
+    private static void scanConsumerMethods(Class<?> consumerClass) {
+        try {
+            for (Method method : consumerClass.getDeclaredMethods()) {
+                var definition = wrapEventDefinition(method.getAnnotation(VertxEventDefinition.class));
+                if (definition != null) {
+                    String address = definition.value();
+                    eventConsumerDefinitions.put(address, definition);
+                    eventConsumerMethods.put(address, method);
+                    eventConsumerMethodClasses.put(address, consumerClass);
+                    java.util.Arrays.stream(method.getParameters())
+                            .filter(parameter -> !Message.class.isAssignableFrom(parameter.getType()))
+                            .map(Parameter::getParameterizedType)
+                            .findFirst()
+                            .ifPresent(type -> eventConsumerReferenceTypes.put(address, type));
+                }
+            }
+        } catch (RuntimeException failure) {
+            log.error("Error registering Vert.x consumer methods on {}", consumerClass.getName(), failure);
+        }
+    }
+
+    private static void scanPublisherFields(Class<?> publisherClass) {
+        try {
+            for (Field field : publisherClass.getDeclaredFields()) {
+                if (field.getType().equals(VertxEventPublisher.class)) {
+                    registerPublisherField(field);
+                }
+            }
+        } catch (RuntimeException failure) {
+            log.error("Error registering Vert.x publishers on {}", publisherClass.getName(), failure);
+        }
+    }
+
+    private static void registerPublisherField(Field field) {
+        var definition = wrapEventDefinition(field.getAnnotation(VertxEventDefinition.class));
+        String address;
+        if (definition == null) {
+            var named = field.getAnnotation(com.google.inject.name.Named.class);
+            if (named == null) {
+                return;
+            }
+            address = named.value();
+            definition = createDefaultEventDefinition(address);
+        } else {
+            address = definition.value();
+        }
+
+        if (!eventPublisherKeys.containsKey(address)) {
+            eventPublisherDefinitions.put(address, definition);
+            eventPublisherKeys.put(address, createGuiceKey(field.getGenericType(), address));
         }
     }
 
@@ -393,7 +340,7 @@ public class VertxEventRegistry {
      * @param excludedPrefixes Package prefixes that are handled by annotated verticles and should be excluded from
      *                         the default verticle registration. May be null or empty.
      */
-    public static void registerEventConsumersFiltered(String assignedPackage, java.util.List<String> excludedPrefixes) {
+    public static void registerEventConsumersFiltered(String assignedPackage, List<String> excludedPrefixes) {
         Vertx vertx = VertXPreStartup.getVertx();
 
         log.trace(
@@ -401,186 +348,69 @@ public class VertxEventRegistry {
                 assignedPackage,
                 excludedPrefixes);
 
-        java.util.function.Predicate<String> includeByPackage;
+        var includeByPackage = consumerPackageFilter(assignedPackage, excludedPrefixes);
+        eventConsumerDefinitions.forEach((address, definition) ->
+                registerFilteredConsumer(vertx, address, definition, includeByPackage));
+    }
+
+    static java.util.function.Predicate<String> consumerPackageFilter(
+            String assignedPackage, List<String> excludedPrefixes) {
         if (assignedPackage != null && !assignedPackage.isEmpty()) {
-            includeByPackage = pkg -> pkg != null && pkg.startsWith(assignedPackage);
-        } else {
-            java.util.List<String> excludes = excludedPrefixes == null ? java.util.List.of() : excludedPrefixes;
-            includeByPackage =
-                    pkg -> pkg != null && excludes.stream().noneMatch(p -> !p.isEmpty() && pkg.startsWith(p));
+            return pkg -> pkg.startsWith(assignedPackage);
+        }
+        List<String> excludes = excludedPrefixes == null ? List.of() : excludedPrefixes;
+        return pkg -> excludes.stream().noneMatch(prefix -> !prefix.isEmpty() && pkg.startsWith(prefix));
+    }
+
+    private static void registerFilteredConsumer(
+            Vertx vertx, String address, VertxEventDefinition definition,
+            java.util.function.Predicate<String> includeByPackage) {
+        if (!definition.options().autobind() || registeredAddresses.contains(address)) {
+            return;
         }
 
-        // Class-based consumers
-        eventConsumerDefinitions.forEach((address, eventDefinition) -> {
-            if (eventDefinition.options().autobind() && eventConsumerClass.containsKey(address)) {
-                Class<?> consumerClass = eventConsumerClass.get(address);
-                if (!includeByPackage.test(consumerClass.getPackageName())) {
-                    return;
-                }
-
-                // Skip if already registered
-                if (registeredAddresses.contains(address)) {
-                    log.trace("[{}] Consumer for address {} already registered, skipping", assignedPackage, address);
-                    return;
-                }
-
-                log.trace("[{}] Registering class-based consumer for address: {}", assignedPackage, address);
-
-                int instances = Math.max(
-                        1,
-                        eventDefinition.options().instances() > 0
-                                ? eventDefinition.options().instances()
-                                : eventDefinition.options().consumerCount());
-                boolean local = eventDefinition.options().localOnly();
-                for (int i = 0; i < instances; i++) {
-                    Method consumeMethod;
-                    try {
-                        consumeMethod = consumerClass.getMethod("consume", Message.class);
-                    } catch (Exception e) {
-                        log.error("No consume(Message) method found for class {}", consumerClass.getName());
-                        continue;
-                    }
-
-                    if (local) {
-                        vertx.eventBus().localConsumer(address, message -> {
-                            dispatch(vertx, message, consumeMethod, consumerClass, eventDefinition)
-                                    .subscribe()
-                                    .with(
-                                            ignored -> {
-                                                /* no-op */
-                                            },
-                                            ex -> {
-                                                Throwable cause =
-                                                        (ex instanceof java.lang.reflect.InvocationTargetException
-                                                                        && ex.getCause() != null)
-                                                                ? ex.getCause()
-                                                                : ex;
-                                                log.error(
-                                                        "Error dispatching message for {}: {}",
-                                                        message.address(),
-                                                        cause.getMessage(),
-                                                        cause);
-                                                try {
-                                                    message.fail(500, String.valueOf(cause.getMessage()));
-                                                } catch (Throwable ignored2) {
-                                                }
-                                            });
-                        });
-                    } else {
-                        vertx.eventBus().consumer(address, message -> {
-                            dispatch(vertx, message, consumeMethod, consumerClass, eventDefinition)
-                                    .subscribe()
-                                    .with(
-                                            ignored -> {
-                                                /* no-op */
-                                            },
-                                            ex -> {
-                                                Throwable cause =
-                                                        (ex instanceof java.lang.reflect.InvocationTargetException
-                                                                        && ex.getCause() != null)
-                                                                ? ex.getCause()
-                                                                : ex;
-                                                log.error(
-                                                        "Error dispatching message for {}: {}",
-                                                        message.address(),
-                                                        cause.getMessage(),
-                                                        cause);
-                                                try {
-                                                    message.fail(500, String.valueOf(cause.getMessage()));
-                                                } catch (Throwable ignored2) {
-                                                }
-                                            });
-                        });
-                    }
-                }
-                // Mark this address as registered
-                registeredAddresses.add(address);
+        Class<?> targetClass = eventConsumerClass.get(address);
+        Method method = eventConsumerMethods.get(address);
+        if (targetClass != null && includeByPackage.test(targetClass.getPackageName())) {
+            try {
+                method = targetClass.getMethod("consume", Message.class);
+            } catch (NoSuchMethodException | SecurityException failure) {
+                log.error("No accessible consume(Message) method found for class {}", targetClass.getName(), failure);
+                return;
             }
-        });
-
-        // Method-based consumers
-        eventConsumerDefinitions.forEach((address, eventDefinition) -> {
-            if (eventDefinition.options().autobind() && eventConsumerMethods.containsKey(address)) {
-                Method method = eventConsumerMethods.get(address);
-                Class<?> methodClass = eventConsumerMethodClasses.get(address);
-                if (!includeByPackage.test(methodClass.getPackageName())) {
-                    return;
-                }
-
-                // Skip if already registered
-                if (registeredAddresses.contains(address)) {
-                    log.trace(
-                            "[{}] Method consumer for address {} already registered, skipping",
-                            assignedPackage,
-                            address);
-                    return;
-                }
-
-                log.trace("[{}] Registering method-based consumer for address: {}", assignedPackage, address);
-
-                int instances = Math.max(
-                        1,
-                        eventDefinition.options().instances() > 0
-                                ? eventDefinition.options().instances()
-                                : eventDefinition.options().consumerCount());
-                boolean local = eventDefinition.options().localOnly();
-                for (int i = 0; i < instances; i++) {
-                    if (local) {
-                        vertx.eventBus().localConsumer(address, message -> {
-                            dispatch(vertx, message, method, methodClass, eventDefinition)
-                                    .subscribe()
-                                    .with(
-                                            ignored -> {
-                                                /* no-op */
-                                            },
-                                            ex -> {
-                                                Throwable cause =
-                                                        (ex instanceof java.lang.reflect.InvocationTargetException
-                                                                        && ex.getCause() != null)
-                                                                ? ex.getCause()
-                                                                : ex;
-                                                log.error(
-                                                        "Error dispatching message for {}: {}",
-                                                        message.address(),
-                                                        cause.getMessage(),
-                                                        cause);
-                                                try {
-                                                    message.fail(500, String.valueOf(cause.getMessage()));
-                                                } catch (Throwable ignored2) {
-                                                }
-                                            });
-                        });
-                    } else {
-                        vertx.eventBus().consumer(address, message -> {
-                            dispatch(vertx, message, method, methodClass, eventDefinition)
-                                    .subscribe()
-                                    .with(
-                                            ignored -> {
-                                                /* no-op */
-                                            },
-                                            ex -> {
-                                                Throwable cause =
-                                                        (ex instanceof java.lang.reflect.InvocationTargetException
-                                                                        && ex.getCause() != null)
-                                                                ? ex.getCause()
-                                                                : ex;
-                                                log.error(
-                                                        "Error dispatching message for {}: {}",
-                                                        message.address(),
-                                                        cause.getMessage(),
-                                                        cause);
-                                                try {
-                                                    message.fail(500, String.valueOf(cause.getMessage()));
-                                                } catch (Throwable ignored2) {
-                                                }
-                                            });
-                        });
-                    }
-                }
-                // Mark this address as registered
-                registeredAddresses.add(address);
+        } else {
+            targetClass = eventConsumerMethodClasses.get(address);
+            if (method == null || targetClass == null || !includeByPackage.test(targetClass.getPackageName())) {
+                return;
             }
-        });
+        }
+
+        registerConsumerInstances(vertx, address, definition, method, targetClass);
+        registeredAddresses.add(address);
+    }
+
+    private static void registerConsumerInstances(
+            Vertx vertx, String address, VertxEventDefinition definition, Method method, Class<?> targetClass) {
+        int configuredInstances = definition.options().instances();
+        int instances = Math.max(1, configuredInstances > 0 ? configuredInstances : definition.options().consumerCount());
+        io.vertx.core.Handler<Message<Object>> handler =
+                message -> dispatchConsumerMessage(vertx, message, method, targetClass, definition);
+        for (int i = 0; i < instances; i++) {
+            if (definition.options().localOnly()) {
+                vertx.eventBus().localConsumer(address, handler);
+            } else {
+                vertx.eventBus().consumer(address, handler);
+            }
+        }
+    }
+
+    static void dispatchConsumerMessage(
+            Vertx vertx, Message<?> message, Method method, Class<?> targetClass, VertxEventDefinition definition) {
+        dispatch(vertx, message, method, targetClass, definition).subscribe().with(
+                ignored -> {
+                    // The consumer has already handled the reply.
+                },
+                failure -> log.error("Error dispatching message for {}", message.address(), failure));
     }
 
     /**
@@ -596,80 +426,49 @@ public class VertxEventRegistry {
             Class<?> methodClass,
             VertxEventDefinition eventDefinition) {
         try {
-            boolean isWorker =
-                    eventDefinition != null && eventDefinition.options().worker();
-
-            // Resolve the effective worker pool: event-level → verticle-level → none
-            String resolvedPool = null;
-            int resolvedPoolSize = 20;
-            if (eventDefinition != null) {
-                resolvedPool = eventDefinition.options().workerPool();
-                if (eventDefinition.options().workerPoolSize() > 0) {
-                    resolvedPoolSize = eventDefinition.options().workerPoolSize();
-                }
-            }
-            if (resolvedPool == null || resolvedPool.isEmpty()) {
-                var verticleAnnotation = VerticleBuilder.getVerticleAnnotation(methodClass);
-                if (verticleAnnotation.isPresent()) {
-                    var va = verticleAnnotation.get();
-                    if (va.value() != null && !va.value().isEmpty()) {
-                        resolvedPool = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                                "VERTX_VERTICLE_WORKER_POOL_NAME", va.value());
-                        if (va.workerPoolSize() > 0) {
-                            resolvedPoolSize = va.workerPoolSize();
-                        }
-                    }
-                }
-            }
-
-            log.trace(
-                    "Dispatching message on address {}, worker={}, pool={}", message.address(), isWorker, resolvedPool);
-
-            if (isWorker) {
-                if (resolvedPool != null && !resolvedPool.isEmpty()) {
-                    final int size = resolvedPoolSize;
-                    final String poolName = resolvedPool;
-                    WorkerExecutor exec = workerExecutors.computeIfAbsent(
-                            poolName, name -> vertx.createSharedWorkerExecutor(name, size));
-                    Future<Void> fut = exec.<Void>executeBlocking(
-                            () -> {
-                                log.trace("Executing on named worker pool: {}", poolName);
-                                invokeConsumerMethod(message, method, methodClass);
-                                return null;
-                            },
-                            false);
-                    return Uni.createFrom()
-                            .completionStage(fut.toCompletionStage())
-                            .onFailure()
-                            .invoke(ex -> log.error(
-                                    "Worker dispatch setup failed for {}: {}", message.address(), ex.getMessage(), ex));
-                } else {
-                    var currentContext = Vertx.currentContext();
-                    Future<Void> fut = currentContext.<Void>executeBlocking(
-                            () -> {
-                                log.trace("Executing on default worker pool");
-                                invokeConsumerMethod(message, method, methodClass);
-                                return null;
-                            },
-                            false);
-                    return Uni.createFrom()
-                            .completionStage(fut.toCompletionStage())
-                            .onFailure()
-                            .invoke(ex -> log.error(
-                                    "Worker dispatch setup failed for {}: {}", message.address(), ex.getMessage(), ex));
-                }
-            } else {
-                handleMethodBasedConsumer(message, method, methodClass);
+            if (eventDefinition == null || !eventDefinition.options().worker()) {
+                handleMethodBasedConsumer(vertx, message, method, methodClass);
                 return Uni.createFrom().voidItem();
             }
-        } catch (Throwable t) {
-            log.error("Error dispatching message on address {}: {}", message.address(), t.getMessage(), t);
-            try {
-                message.fail(500, t.getMessage());
-            } catch (Throwable ignored) {
+
+            WorkerPool pool = resolveWorkerPool(methodClass, eventDefinition);
+            java.util.concurrent.Callable<Void> invocation = () -> {
+                invokeConsumerMethod(message, method, methodClass);
+                return null;
+            };
+            Future<Void> dispatched;
+            if (pool.name() == null || pool.name().isEmpty()) {
+                dispatched = vertx.executeBlocking(invocation, false);
+            } else {
+                WorkerExecutor executor = workerExecutors.computeIfAbsent(
+                        pool.name(), name -> vertx.createSharedWorkerExecutor(name, pool.size()));
+                dispatched = executor.executeBlocking(invocation, false);
             }
-            return Uni.createFrom().failure(t);
+            return Uni.createFrom().completionStage(dispatched.toCompletionStage()).onFailure()
+                    .invoke(failure -> failConsumerMessage(message, method, methodClass, failure));
+        } catch (Exception failure) {
+            failConsumerMessage(message, method, methodClass, failure);
+            return Uni.createFrom().failure(failure);
         }
+    }
+
+    private record WorkerPool(String name, int size) {}
+
+    private static WorkerPool resolveWorkerPool(Class<?> methodClass, VertxEventDefinition definition) {
+        var options = definition.options();
+        String name = options.workerPool();
+        int size = options.workerPoolSize() > 0 ? options.workerPoolSize() : 20;
+        if (name != null && !name.isEmpty()) {
+            return new WorkerPool(name, size);
+        }
+        var annotation = VerticleBuilder.getVerticleAnnotation(methodClass);
+        if (annotation.isPresent() && annotation.get().value() != null && !annotation.get().value().isEmpty()) {
+            var verticle = annotation.get();
+            name = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_VERTICLE_WORKER_POOL_NAME", verticle.value());
+            size = verticle.workerPoolSize() > 0 ? verticle.workerPoolSize() : size;
+        }
+        return new WorkerPool(name, size);
     }
 
     /**
@@ -696,44 +495,9 @@ public class VertxEventRegistry {
             Object[] params = prepareMethodParameters(method, message);
             Object invocationResult = method.invoke(instance, params);
 
-            if (invocationResult instanceof Uni<?> uniResult) {
-                uniResult.subscribe().asCompletionStage().toCompletableFuture().join();
-            } else if (invocationResult instanceof Future<?> futResult) {
-                Object res = futResult.toCompletionStage().toCompletableFuture().join();
-                try {
-                    message.reply(res);
-                } catch (Throwable t) {
-                    log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
-                }
-            } else if (invocationResult instanceof java.util.concurrent.CompletableFuture<?> cfResult) {
-                Object res = cfResult.join();
-                try {
-                    message.reply(res);
-                } catch (Throwable t) {
-                    log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
-                }
-            } else if (invocationResult != null) {
-                try {
-                    message.reply(invocationResult);
-                } catch (Throwable t) {
-                    log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
-                }
-            }
-            // null result = void method, no reply needed
-        } catch (Throwable t) {
-            Throwable cause = (t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null)
-                    ? t.getCause()
-                    : t;
-            log.error(
-                    "Error invoking worker consumer {}.{}(): {}",
-                    methodClass.getSimpleName(),
-                    method.getName(),
-                    cause.getMessage(),
-                    cause);
-            try {
-                message.fail(500, String.valueOf(cause.getMessage()));
-            } catch (Throwable ignored) {
-            }
+            handleWorkerReply(message, invocationResult);
+        } catch (Exception failure) {
+            failConsumerMessage(message, method, methodClass, invocationCause(failure));
         } finally {
             if (started && callScoper != null) {
                 callScoper.exit();
@@ -741,11 +505,20 @@ public class VertxEventRegistry {
         }
     }
 
-    /**
-     * Handles a message by invoking a method-based consumer
-     */
-    private static void handleMethodBasedConsumer(Message<?> message, Method method, Class<?> methodClass) {
-        VertXPreStartup.getVertx().runOnContext(_ -> {
+    private static void handleWorkerReply(Message<?> message, Object result) {
+        if (result instanceof Uni<?> uni) {
+            uni.subscribe().asCompletionStage().toCompletableFuture().join();
+        } else if (result instanceof Future<?> future) {
+            replyToConsumerMessage(message, future.toCompletionStage().toCompletableFuture().join());
+        } else if (result instanceof java.util.concurrent.CompletableFuture<?> future) {
+            replyToConsumerMessage(message, future.join());
+        } else if (result != null) {
+            replyToConsumerMessage(message, result);
+        }
+    }
+
+    private static void handleMethodBasedConsumer(Vertx vertx, Message<?> message, Method method, Class<?> methodClass) {
+        vertx.runOnContext(_ -> {
             CallScoper callScoper = null;
             boolean started = false;
             try {
@@ -761,28 +534,9 @@ public class VertxEventRegistry {
 
                 Object instance = IGuiceContext.get(methodClass);
                 Object result = method.invoke(instance, prepareMethodParameters(method, message));
-                Uni<?> asyncResult;
-                if (result instanceof Uni<?> uni) {
-                    asyncResult = uni;
-                } else if (result instanceof Future<?> future) {
-                    asyncResult = Uni.createFrom().completionStage(future.toCompletionStage());
-                } else if (result instanceof java.util.concurrent.CompletableFuture<?> future) {
-                    asyncResult = Uni.createFrom().completionStage(future);
-                } else {
-                    if (result != null) {
-                        replyToConsumerMessage(message, result);
-                    }
-                    return;
-                }
-
-                asyncResult.subscribe().with(
-                        item -> replyToConsumerMessage(message, item),
-                        failure -> failConsumerMessage(message, method, methodClass, failure));
-            } catch (Throwable failure) {
-                Throwable cause = failure instanceof InvocationTargetException && failure.getCause() != null
-                        ? failure.getCause()
-                        : failure;
-                failConsumerMessage(message, method, methodClass, cause);
+                handleEventLoopReply(message, method, methodClass, result);
+            } catch (Exception failure) {
+                failConsumerMessage(message, method, methodClass, invocationCause(failure));
             } finally {
                 // Completion may run later or on another thread. Exit on the thread that entered the scope.
                 if (started) {
@@ -792,10 +546,33 @@ public class VertxEventRegistry {
         });
     }
 
+    private static void handleEventLoopReply(Message<?> message, Method method, Class<?> methodClass, Object result) {
+        Uni<?> asyncResult;
+        if (result instanceof Uni<?> uni) {
+            asyncResult = uni;
+        } else if (result instanceof Future<?> future) {
+            asyncResult = Uni.createFrom().completionStage(future.toCompletionStage());
+        } else if (result instanceof java.util.concurrent.CompletableFuture<?> future) {
+            asyncResult = Uni.createFrom().completionStage(future);
+        } else {
+            if (result != null) {
+                replyToConsumerMessage(message, result);
+            }
+            return;
+        }
+        asyncResult.subscribe().with(
+                item -> replyToConsumerMessage(message, item),
+                failure -> failConsumerMessage(message, method, methodClass, failure));
+    }
+
+    private static Throwable invocationCause(Exception failure) {
+        return failure instanceof InvocationTargetException && failure.getCause() != null ? failure.getCause() : failure;
+    }
+
     private static void replyToConsumerMessage(Message<?> message, Object result) {
         try {
             message.reply(result);
-        } catch (Throwable failure) {
+        } catch (RuntimeException failure) {
             log.error("Failed to reply to message on {}: {}", message.address(), failure.getMessage(), failure);
         }
     }
@@ -810,7 +587,8 @@ public class VertxEventRegistry {
                 failure);
         try {
             message.fail(500, String.valueOf(failure.getMessage()));
-        } catch (Throwable ignored) {
+        } catch (RuntimeException replyFailure) {
+            log.debug("Failed to report consumer failure on {}", message.address(), replyFailure);
         }
     }
 
@@ -819,92 +597,53 @@ public class VertxEventRegistry {
      */
     private static Object[] prepareMethodParameters(Method method, Message<?> message) {
         Parameter[] parameters = method.getParameters();
-        Object[] params = new Object[parameters.length];
-        String address = message.address();
-
+        Object[] arguments = new Object[parameters.length];
         for (int i = 0; i < parameters.length; i++) {
-            Parameter param = parameters[i];
-            Class<?> paramType = param.getType();
-
-            if (Message.class.isAssignableFrom(paramType)) {
-                // Check if the Message body is a JsonObject that needs conversion
-                // to the generic type argument (e.g. Message<TestData>)
-                Message<?> resolvedMessage = message;
-                Object body = message.body();
-                if (body instanceof JsonObject) {
-                    Type genericType = param.getParameterizedType();
-                    if (genericType instanceof ParameterizedType pt) {
-                        Type[] typeArgs = pt.getActualTypeArguments();
-                        if (typeArgs.length == 1
-                                && typeArgs[0] instanceof Class<?> bodyType
-                                && !isDefaultVertxType(bodyType)) {
-                            try {
-                                JsonObject jsonObject = (JsonObject) body;
-                                Object converted = JsonRepresentation.require().read(jsonObject.encode(), bodyType);
-                                log.trace("Converted Message body JsonObject to {}", bodyType.getName());
-                                // Wrap the original message with the converted body
-                                resolvedMessage = new MessageWrapper<>(message, converted);
-                            } catch (Exception e) {
-                                log.error("Error converting Message body JsonObject to " + bodyType.getName(), e);
-                            }
-                        }
-                    }
-                }
-                params[i] = resolvedMessage;
-            } else {
-                Object body = message.body();
-
-                // Check if the body is a JsonObject and the parameter type is not a default Vertx type
-                if (body instanceof JsonObject && !isDefaultVertxType(paramType)) {
-                    try {
-                        // Convert JsonObject to the expected parameter type using the JSON representation
-                        JsonObject jsonObject = (JsonObject) body;
-
-                        // Check if we have a stored reference type for this address
-                        Type referenceType = eventConsumerReferenceTypes.get(address);
-                        if (referenceType != null) {
-                            // Use the stored reference type for deserialization
-                            log.trace(
-                                    "Using stored reference type {} for deserialization at address: {}",
-                                    referenceType.getTypeName(),
-                                    address);
-                            params[i] = JsonRepresentation.require().read(jsonObject.encode(), referenceType);
-                        } else {
-                            // Fall back to using the parameter's class type
-                            params[i] = JsonRepresentation.require().read(jsonObject.encode(), paramType);
-                        }
-                        log.trace("Converted JsonObject to {}: {}", paramType.getName(), params[i]);
-                    } catch (Exception e) {
-                        log.error("Error converting JsonObject to " + paramType.getName(), e);
-                        params[i] = body;
-                    }
-                } else if (body instanceof JsonArray && !isDefaultVertxType(paramType)) {
-                    try {
-                        // Convert JsonArray to the expected (generic) parameter type using the JSON representation.
-                        JsonArray jsonArray = (JsonArray) body;
-
-                        // Prefer the stored reference type (e.g. List<Dto>) so element types are
-                        // preserved; otherwise fall back to the parameter's generic signature.
-                        Type referenceType = eventConsumerReferenceTypes.get(address);
-                        Type targetType = referenceType != null ? referenceType : param.getParameterizedType();
-                        log.trace(
-                                "Using type {} to deserialize JsonArray at address: {}",
-                                targetType.getTypeName(),
-                                address);
-                        params[i] = JsonRepresentation.require().read(jsonArray.encode(), targetType);
-                        log.trace("Converted JsonArray to {}: {}", targetType.getTypeName(), params[i]);
-                    } catch (Exception e) {
-                        log.error("Error converting JsonArray to " + paramType.getName(), e);
-                        params[i] = body;
-                    }
-                } else {
-                    // Pass the message body directly
-                    params[i] = body;
-                }
-            }
+            Parameter parameter = parameters[i];
+            arguments[i] = Message.class.isAssignableFrom(parameter.getType())
+                    ? convertMessageBody(parameter, message)
+                    : convertArgument(parameter, message);
         }
+        return arguments;
+    }
 
-        return params;
+    private static Message<?> convertMessageBody(Parameter parameter, Message<?> message) {
+        if (!(message.body() instanceof JsonObject json)
+                || !(parameter.getParameterizedType() instanceof ParameterizedType messageType)) {
+            return message;
+        }
+        Type[] arguments = messageType.getActualTypeArguments();
+        if (arguments.length != 1 || !(arguments[0] instanceof Class<?> bodyType) || isDefaultVertxType(bodyType)) {
+            return message;
+        }
+        try {
+            return new MessageWrapper<>(message, JsonRepresentation.require().read(json.encode(), bodyType));
+        } catch (Exception failure) {
+            log.error("Error converting Message body JsonObject to {}", bodyType.getName(), failure);
+            return message;
+        }
+    }
+
+    private static Object convertArgument(Parameter parameter, Message<?> message) {
+        Object body = message.body();
+        Class<?> type = parameter.getType();
+        if (isDefaultVertxType(type)) {
+            return body;
+        }
+        Type storedType = eventConsumerReferenceTypes.get(message.address());
+        try {
+            if (body instanceof JsonObject json) {
+                return storedType != null ? JsonRepresentation.require().read(json.encode(), storedType)
+                        : JsonRepresentation.require().read(json.encode(), type);
+            }
+            if (body instanceof JsonArray json) {
+                Type targetType = storedType != null ? storedType : parameter.getParameterizedType();
+                return JsonRepresentation.require().read(json.encode(), targetType);
+            }
+        } catch (Exception failure) {
+            log.error("Error converting message body to {}", type.getName(), failure);
+        }
+        return body;
     }
 
     /**

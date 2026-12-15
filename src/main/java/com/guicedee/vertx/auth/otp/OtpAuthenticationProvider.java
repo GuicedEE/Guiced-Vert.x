@@ -7,9 +7,7 @@ import com.guicedee.client.utils.ClassLoading;
 import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthenticationProvider;
-import io.github.classgraph.ScanResult;
 import io.vertx.ext.auth.authentication.AuthenticationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 import java.util.ServiceLoader;
@@ -44,16 +42,25 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider 
         // No config required
     }
 
-    @Getter
     private static AuthenticationProvider otpAuth;
 
-    @Getter
+    public static synchronized AuthenticationProvider getOtpAuth() {
+        return otpAuth;
+    }
+
     private static OtpAuthOptions otpAuthOptions;
+
+    public static synchronized OtpAuthOptions getOtpAuthOptions() {
+        return otpAuthOptions;
+    }
 
     @Override
     public AuthenticationProvider getAuthenticationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        otpAuthOptions = discoverOtpAuthOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthenticationProvider initializeProvider() {
+        otpAuthOptions = Discovery.singleAnnotation(OtpAuthOptions.class).orElse(null);
 
         if (otpAuthOptions == null) {
             log.debug("No @OtpAuthOptions annotation found — OTP provider not activated");
@@ -123,7 +130,7 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider 
 
     // ── SPI discovery ───────────────────────────────────
 
-    private IOtpAuthenticatorService discoverAuthenticatorService() {
+    private static IOtpAuthenticatorService discoverAuthenticatorService() {
         Set<IOtpAuthenticatorService> services = IGuiceContext.instance()
                 .getLoader(IOtpAuthenticatorService.class, true, ServiceLoader.load(IOtpAuthenticatorService.class));
         if (services.isEmpty()) {
@@ -132,12 +139,6 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider 
         IOtpAuthenticatorService service = services.iterator().next();
         log.info("Discovered IOtpAuthenticatorService: {}", service.getClass().getName());
         return service;
-    }
-
-    // ── Annotation discovery ────────────────────────────
-
-    private OtpAuthOptions discoverOtpAuthOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(OtpAuthOptions.class).orElse(null);
     }
 
     // ── Env helpers ─────────────────────────────────────
@@ -149,7 +150,7 @@ public class OtpAuthenticationProvider implements IGuicedAuthenticationProvider 
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset() {
+    public static synchronized void reset() {
         otpAuth = null;
         otpAuthOptions = null;
     }

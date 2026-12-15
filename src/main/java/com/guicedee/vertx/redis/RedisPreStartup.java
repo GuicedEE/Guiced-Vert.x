@@ -75,19 +75,7 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
             }
         }
 
-        // Mode
-        String modeOverride = Environment.getSystemPropertyOrEnvironment("REDIS_MODE", null);
-        if (modeOverride != null && !modeOverride.isBlank()) {
-            info.setRedisMode(RedisConnectionInfo.RedisMode.valueOf(modeOverride.toUpperCase()));
-        } else {
-            info.setRedisMode(
-                    switch (opts.mode()) {
-                        case STANDALONE -> RedisConnectionInfo.RedisMode.STANDALONE;
-                        case SENTINEL -> RedisConnectionInfo.RedisMode.SENTINEL;
-                        case CLUSTER -> RedisConnectionInfo.RedisMode.CLUSTER;
-                        case REPLICATION -> RedisConnectionInfo.RedisMode.REPLICATION;
-                    });
-        }
+        info.setRedisMode(connectionMode(opts));
 
         // Password
         String password = resolve(opts.password(), "REDIS_PASSWORD", "");
@@ -95,22 +83,12 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
             info.setPassword(password);
         }
 
-        // Pool size
-        String poolOverride = Environment.getSystemPropertyOrEnvironment("REDIS_MAX_POOL_SIZE", null);
-        info.setMaxPoolSize(
-                poolOverride != null && !poolOverride.isBlank() ? Integer.parseInt(poolOverride) : opts.maxPoolSize());
+        info.setMaxPoolSize(intOption("REDIS_MAX_POOL_SIZE", opts.maxPoolSize()));
+        info.setMaxWaitingHandlers(intOption("REDIS_MAX_WAITING", opts.maxWaitingHandlers()));
 
-        // Max waiting
-        String waitingOverride = Environment.getSystemPropertyOrEnvironment("REDIS_MAX_WAITING", null);
-        info.setMaxWaitingHandlers(
-                waitingOverride != null && !waitingOverride.isBlank()
-                        ? Integer.parseInt(waitingOverride)
-                        : opts.maxWaitingHandlers());
-
-        // TLS
         String tlsOverride = Environment.getSystemPropertyOrEnvironment("REDIS_TLS_ENABLED", null);
-        info.setTlsEnabled(
-                tlsOverride != null && !tlsOverride.isBlank() ? Boolean.parseBoolean(tlsOverride) : opts.tlsEnabled());
+        info.setTlsEnabled(tlsOverride != null && !tlsOverride.isBlank()
+                ? Boolean.parseBoolean(tlsOverride) : opts.tlsEnabled());
 
         String certPath = resolve(opts.tlsCertPath(), "REDIS_TLS_CERT_PATH", "");
         if (!certPath.isBlank()) {
@@ -120,30 +98,41 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         String verifyHost = resolve(opts.tlsVerifyHost(), "REDIS_TLS_VERIFY_HOST", "");
         info.setHostnameVerificationAlgorithm(verifyHost);
 
-        // Protocol
-        String protocolOverride = Environment.getSystemPropertyOrEnvironment("REDIS_PROTOCOL", null);
-        if (protocolOverride != null && !protocolOverride.isBlank()) {
-            info.setPreferredProtocol(RedisConnectionInfo.RedisProtocol.valueOf(protocolOverride.toUpperCase()));
-        } else if (opts.protocol() != RedisOptions.Protocol.AUTO) {
-            info.setPreferredProtocol(
-                    switch (opts.protocol()) {
-                        case RESP2 -> RedisConnectionInfo.RedisProtocol.RESP2;
-                        case RESP3 -> RedisConnectionInfo.RedisProtocol.RESP3;
-                        default -> null;
-                    });
-        }
+        info.setPreferredProtocol(connectionProtocol(opts));
 
         // Master name (sentinel)
         info.setMasterName(resolve(opts.masterName(), "REDIS_MASTER_NAME", "mymaster"));
 
-        // Database
-        String dbOverride = Environment.getSystemPropertyOrEnvironment("REDIS_DATABASE", null);
-        info.setDatabase(dbOverride != null && !dbOverride.isBlank() ? Integer.parseInt(dbOverride) : opts.database());
+        info.setDatabase(intOption("REDIS_DATABASE", opts.database()));
 
         // Default connection
         info.setDefaultConnection(opts.defaultConnection());
 
         return info;
+    }
+
+    private static int intOption(String key, int fallback) {
+        String value = Environment.getSystemPropertyOrEnvironment(key, null);
+        return value == null || value.isBlank() ? fallback : Integer.parseInt(value);
+    }
+
+    private static RedisConnectionInfo.RedisMode connectionMode(RedisOptions options) {
+        String override = Environment.getSystemPropertyOrEnvironment("REDIS_MODE", null);
+        String name = override == null || override.isBlank() ? options.mode().name()
+                : override.toUpperCase(java.util.Locale.ROOT);
+        return RedisConnectionInfo.RedisMode.valueOf(name);
+    }
+
+    private static RedisConnectionInfo.RedisProtocol connectionProtocol(RedisOptions options) {
+        String override = Environment.getSystemPropertyOrEnvironment("REDIS_PROTOCOL", null);
+        if (override != null && !override.isBlank()) {
+            return RedisConnectionInfo.RedisProtocol.valueOf(override.toUpperCase(java.util.Locale.ROOT));
+        }
+        return switch (options.protocol()) {
+            case AUTO -> null;
+            case RESP2 -> RedisConnectionInfo.RedisProtocol.RESP2;
+            case RESP3 -> RedisConnectionInfo.RedisProtocol.RESP3;
+        };
     }
 
     /** Resolves the normal option key before interpreting the annotation fallback. */

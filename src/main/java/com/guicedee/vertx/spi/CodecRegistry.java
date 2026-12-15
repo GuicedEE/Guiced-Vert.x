@@ -93,7 +93,7 @@ public class CodecRegistry {
 
         // Replace camel case with kebab case (e.g., "camelCase" -> "camel-case")
         // Also handle acronyms (e.g., "UWEServerMessage" -> "uwe-server-message")
-        String kebabCase = CAMEL_CASE_PATTERN
+        return CAMEL_CASE_PATTERN
                 .matcher(camelCase)
                 .replaceAll(match -> {
                     // Check which pattern matched
@@ -106,7 +106,6 @@ public class CodecRegistry {
                     }
                 })
                 .toLowerCase();
-        return kebabCase;
     }
 
     /**

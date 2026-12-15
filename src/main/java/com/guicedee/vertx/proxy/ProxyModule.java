@@ -42,7 +42,6 @@ import lombok.extern.log4j.Log4j2;
 public abstract class ProxyModule<J extends ProxyModule<J>> extends AbstractModule
         implements IGuiceModule<J>, IGuicePreDestroy<J> {
 
-    private HttpProxy httpProxy;
     private HttpServer proxyServer;
     private HttpClient proxyClient;
 
@@ -71,11 +70,6 @@ public abstract class ProxyModule<J extends ProxyModule<J>> extends AbstractModu
 
         try {
             Vertx vertx = VertXPreStartup.getVertx();
-            if (vertx == null) {
-                log.error("❌ Vert.x instance is not available. Cannot create HttpProxy.");
-                return;
-            }
-
             // Create the HTTP client for proxying to the origin
             proxyClient = vertx.createHttpClient();
 
@@ -87,42 +81,11 @@ public abstract class ProxyModule<J extends ProxyModule<J>> extends AbstractModu
             }
 
             // Create the reverse proxy
-            httpProxy = HttpProxy.reverseProxy(proxyOptions, proxyClient);
+            HttpProxy httpProxy = HttpProxy.reverseProxy(proxyOptions, proxyClient);
             httpProxy.origin(info.getOriginPort(), info.getOriginHost());
 
-            // Register interceptors via Guice
-            for (Class<?> interceptorClass : info.getInterceptorClasses()) {
-                try {
-                    Object interceptor = IGuiceContext.get(interceptorClass);
-                    if (interceptor instanceof ProxyInterceptor pi) {
-                        httpProxy.addInterceptor(pi);
-                        log.info("  ↳ Interceptor registered: {}", interceptorClass.getSimpleName());
-                    } else {
-                        log.warn("⚠️ Class {} does not implement ProxyInterceptor", interceptorClass.getName());
-                    }
-                } catch (Exception e) {
-                    log.error("❌ Failed to create interceptor {}: {}", interceptorClass.getName(), e.getMessage(), e);
-                }
-            }
-
-            // Register WebSocket-aware interceptors (also invoked during WebSocket upgrades)
-            for (Class<?> interceptorClass : info.getWebSocketInterceptorClasses()) {
-                try {
-                    Object interceptor = IGuiceContext.get(interceptorClass);
-                    if (interceptor instanceof ProxyInterceptor pi) {
-                        httpProxy.addInterceptor(pi, true);
-                        log.info("  ↳ WebSocket interceptor registered: {}", interceptorClass.getSimpleName());
-                    } else {
-                        log.warn("⚠️ Class {} does not implement ProxyInterceptor", interceptorClass.getName());
-                    }
-                } catch (Exception e) {
-                    log.error(
-                            "❌ Failed to create WebSocket interceptor {}: {}",
-                            interceptorClass.getName(),
-                            e.getMessage(),
-                            e);
-                }
-            }
+            info.getInterceptorClasses().forEach(type -> addInterceptor(httpProxy, type, false));
+            info.getWebSocketInterceptorClasses().forEach(type -> addInterceptor(httpProxy, type, true));
 
             // Create and start the proxy server
             proxyServer = vertx.createHttpServer();
@@ -150,8 +113,25 @@ public abstract class ProxyModule<J extends ProxyModule<J>> extends AbstractModu
                     info.getName(),
                     info.isDefaultConnection() ? " [default]" : "");
 
-        } catch (Throwable t) {
+        } catch (RuntimeException t) {
             log.error("❌ Failed to create HttpProxy for '{}': {}", info.getName(), t.getMessage(), t);
+        }
+    }
+
+    private static void addInterceptor(HttpProxy proxy, Class<?> type, boolean webSocket) {
+        try {
+            if (IGuiceContext.get(type) instanceof ProxyInterceptor interceptor) {
+                if (webSocket) {
+                    proxy.addInterceptor(interceptor, true);
+                } else {
+                    proxy.addInterceptor(interceptor);
+                }
+                log.info("Proxy interceptor registered: {}", type.getName());
+            } else {
+                log.warn("Class {} does not implement ProxyInterceptor", type.getName());
+            }
+        } catch (RuntimeException failure) {
+            log.error("Failed to create proxy interceptor {}", type.getName(), failure);
         }
     }
 
@@ -161,7 +141,7 @@ public abstract class ProxyModule<J extends ProxyModule<J>> extends AbstractModu
             try {
                 proxyServer.close();
                 log.info("🛑 Proxy server '{}' closed", getProxyConnectionInfo().getName());
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 log.debug("⚠️ Proxy server close failed: {}", t.getMessage());
             }
         }
@@ -169,7 +149,7 @@ public abstract class ProxyModule<J extends ProxyModule<J>> extends AbstractModu
             try {
                 proxyClient.close();
                 log.info("🛑 Proxy client '{}' closed", getProxyConnectionInfo().getName());
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 log.debug("⚠️ Proxy client close failed: {}", t.getMessage());
             }
         }

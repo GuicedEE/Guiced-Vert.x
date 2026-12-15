@@ -8,14 +8,12 @@ import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthenticationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.auth.JWTOptions;
 import io.vertx.ext.auth.KeyStoreOptions;
 import io.vertx.ext.auth.PubSecKeyOptions;
 import io.vertx.ext.auth.authentication.AuthenticationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -50,16 +48,25 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider {
-    @Getter
     private static io.vertx.ext.auth.jwt.JWTAuth jwtAuth;
 
-    @Getter
+    public static synchronized io.vertx.ext.auth.jwt.JWTAuth getJwtAuth() {
+        return jwtAuth;
+    }
+
     private static JwtAuthOptions jwtAuthOptions;
+
+    public static synchronized JwtAuthOptions getJwtAuthOptions() {
+        return jwtAuthOptions;
+    }
 
     @Override
     public AuthenticationProvider getAuthenticationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        jwtAuthOptions = discoverJwtAuthOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthenticationProvider initializeProvider() {
+        jwtAuthOptions = Discovery.singleAnnotation(JwtAuthOptions.class).orElse(null);
 
         if (jwtAuthOptions == null) {
             log.debug("No @JwtAuthOptions annotation found — JWT provider not activated");
@@ -86,7 +93,7 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider 
 
     // ── Options builder ─────────────────────────────────
 
-    private io.vertx.ext.auth.jwt.JWTAuthOptions buildVertxJwtAuthOptions(JwtAuthOptions ann, Vertx vertx) {
+    private static io.vertx.ext.auth.jwt.JWTAuthOptions buildVertxJwtAuthOptions(JwtAuthOptions ann, Vertx vertx) {
         var opts = new io.vertx.ext.auth.jwt.JWTAuthOptions();
 
         // KeyStore
@@ -100,13 +107,20 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider 
             log.info("JWT KeyStore configured: path={}, type={}", ksPath, ks.getType());
         }
 
+        addConfiguredKeys(opts, ann, vertx);
+        opts.setJWTOptions(jwtValidationOptions(ann));
+        return opts;
+    }
+
+    private static void addConfiguredKeys(io.vertx.ext.auth.jwt.JWTAuthOptions opts, JwtAuthOptions ann, Vertx vertx) {
         // PEM PubSecKeys
         for (int i = 0; i < ann.pubSecKeys().length; i++) {
             JwtPubSecKey psk = ann.pubSecKeys()[i];
-            String algorithm = resolveString("PUBSECKEY_" + i + "_ALGORITHM", psk.algorithm(), "");
-            String buffer = resolveString("PUBSECKEY_" + i + "_BUFFER", psk.buffer(), "");
-            String path = resolveString("PUBSECKEY_" + i + "_PATH", psk.path(), "");
-            String id = resolveString("PUBSECKEY_" + i + "_ID", psk.id(), "");
+            String prefix = "PUBSECKEY_" + i;
+            String algorithm = resolveString(prefix + "_ALGORITHM", psk.algorithm(), "");
+            String buffer = resolveString(prefix + "_BUFFER", psk.buffer(), "");
+            String path = resolveString(prefix + "_PATH", psk.path(), "");
+            String id = resolveString(prefix + "_ID", psk.id(), "");
 
             if (!algorithm.isBlank()) {
                 var keyOpts = new PubSecKeyOptions().setAlgorithm(algorithm);
@@ -141,6 +155,9 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider 
             }
         }
 
+    }
+
+    private static JWTOptions jwtValidationOptions(JwtAuthOptions ann) {
         // JWT validation and generation options
         var jwtOpts = new JWTOptions();
 
@@ -184,15 +201,7 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider 
         boolean noTimestamp = Boolean.parseBoolean(env("NO_TIMESTAMP", String.valueOf(ann.noTimestamp())));
         jwtOpts.setNoTimestamp(noTimestamp);
 
-        opts.setJWTOptions(jwtOpts);
-
-        return opts;
-    }
-
-    // ── Annotation discovery ────────────────────────────
-
-    private JwtAuthOptions discoverJwtAuthOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(JwtAuthOptions.class).orElse(null);
+        return jwtOpts;
     }
 
     // ── Env / placeholder helpers ───────────────────────
@@ -208,7 +217,7 @@ public class JwtAuthenticationProvider implements IGuicedAuthenticationProvider 
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset() {
+    public static synchronized void reset() {
         jwtAuth = null;
         jwtAuthOptions = null;
     }

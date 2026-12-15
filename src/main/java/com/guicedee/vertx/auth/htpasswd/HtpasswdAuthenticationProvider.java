@@ -8,10 +8,8 @@ import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthenticationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Vertx;
 import io.vertx.ext.auth.authentication.AuthenticationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -28,16 +26,25 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProvider {
-    @Getter
     private static io.vertx.ext.auth.htpasswd.HtpasswdAuth htpasswdAuth;
 
-    @Getter
+    public static synchronized io.vertx.ext.auth.htpasswd.HtpasswdAuth getHtpasswdAuth() {
+        return htpasswdAuth;
+    }
+
     private static HtpasswdAuthOptions htpasswdAuthOptions;
+
+    public static synchronized HtpasswdAuthOptions getHtpasswdAuthOptions() {
+        return htpasswdAuthOptions;
+    }
 
     @Override
     public AuthenticationProvider getAuthenticationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        htpasswdAuthOptions = discoverOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthenticationProvider initializeProvider() {
+        htpasswdAuthOptions = Discovery.singleAnnotation(HtpasswdAuthOptions.class).orElse(null);
 
         if (htpasswdAuthOptions == null) {
             log.debug("No @HtpasswdAuthOptions annotation found — htpasswd provider not activated");
@@ -64,12 +71,6 @@ public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProv
         }
     }
 
-    // ── Annotation discovery ────────────────────────────
-
-    private HtpasswdAuthOptions discoverOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(HtpasswdAuthOptions.class).orElse(null);
-    }
-
     // ── Env / placeholder helpers ───────────────────────
 
     private static String env(String property, String defaultValue) {
@@ -80,7 +81,7 @@ public class HtpasswdAuthenticationProvider implements IGuicedAuthenticationProv
         return env(envKey, annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
     }
 
-    public static void reset() {
+    public static synchronized void reset() {
         htpasswdAuth = null;
         htpasswdAuthOptions = null;
     }

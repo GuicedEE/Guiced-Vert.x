@@ -28,8 +28,6 @@ public class SampleClusterConfigurator implements ClusterVertxConfigurator {
      */
     public SampleClusterConfigurator() {
         // In a real implementation, you would initialize your actual cluster manager
-        // For example:
-        // this.clusterManager = new HazelcastClusterManager();
 
         // This is just a placeholder for the example
         this.clusterManager = null;
@@ -48,10 +46,6 @@ public class SampleClusterConfigurator implements ClusterVertxConfigurator {
     public VertxBuilder builder(VertxBuilder builder) {
         // First apply the cluster manager using the default implementation
         builder = ClusterVertxConfigurator.super.builder(builder);
-
-        // Then apply any additional configurations
-        // For example:
-        // builder.with(new VertxOptions().setHAEnabled(true));
 
         return builder;
     }

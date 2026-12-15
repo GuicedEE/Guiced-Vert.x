@@ -80,7 +80,7 @@ public final class WebSocketBackpressure {
             try {
                 return socket.shutdown(Duration.ofSeconds(2), code, reason)
                         .onComplete(ignored -> deadline.cancel(false));
-            } catch (Throwable failure) {
+            } catch (RuntimeException failure) {
                 transport.executor().execute(transport::close);
                 deadline.cancel(false);
                 return Future.failedFuture(failure);

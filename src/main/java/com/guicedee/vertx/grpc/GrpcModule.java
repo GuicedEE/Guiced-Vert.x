@@ -110,18 +110,7 @@ public abstract class GrpcModule<J extends GrpcModule<J>> extends AbstractModule
             // Discover and register gRPC services via SPI
             ServiceLoader<IGrpcServiceProvider> serviceProviders = ServiceLoader.load(IGrpcServiceProvider.class);
             for (IGrpcServiceProvider provider : serviceProviders) {
-                try {
-                    provider.registerServices(grpcServer);
-                    log.info(
-                            "  ↳ gRPC services registered from: {}",
-                            provider.getClass().getSimpleName());
-                } catch (Exception e) {
-                    log.error(
-                            "❌ Failed to register gRPC services from {}: {}",
-                            provider.getClass().getName(),
-                            e.getMessage(),
-                            e);
-                }
+                registerGrpcProvider(grpcServer, provider);
             }
 
             // Build HttpServerOptions for the gRPC server
@@ -174,8 +163,23 @@ public abstract class GrpcModule<J extends GrpcModule<J>> extends AbstractModule
                     info.getName(),
                     info.isDefaultConnection() ? " [default]" : "");
 
-        } catch (Throwable t) {
+        } catch (RuntimeException t) {
             log.error("❌ Failed to create gRPC server/client for '{}': {}", info.getName(), t.getMessage(), t);
+        }
+    }
+
+    private static void registerGrpcProvider(GrpcServer grpcServer, IGrpcServiceProvider provider) {
+        try {
+            provider.registerServices(grpcServer);
+            log.info(
+                    "  ↳ gRPC services registered from: {}",
+                    provider.getClass().getSimpleName());
+        } catch (Exception e) {
+            log.error(
+                    "❌ Failed to register gRPC services from {}: {}",
+                    provider.getClass().getName(),
+                    e.getMessage(),
+                    e);
         }
     }
 
@@ -185,7 +189,7 @@ public abstract class GrpcModule<J extends GrpcModule<J>> extends AbstractModule
             try {
                 server.close();
                 log.info("🛑 gRPC HTTP server closed");
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 log.debug("⚠️ gRPC HTTP server close failed: {}", t.getMessage());
             }
         }
@@ -195,7 +199,7 @@ public abstract class GrpcModule<J extends GrpcModule<J>> extends AbstractModule
             try {
                 client.close();
                 log.info("🛑 gRPC client closed");
-            } catch (Throwable t) {
+            } catch (RuntimeException t) {
                 log.debug("⚠️ gRPC client close failed: {}", t.getMessage());
             }
         }

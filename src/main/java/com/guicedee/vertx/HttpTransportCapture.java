@@ -69,6 +69,41 @@ public final class HttpTransportCapture implements VertxServiceProvider {
         };
     }
 
+    private static final class AcceptHandler extends ChannelInboundHandlerAdapter {
+        @Override
+        public void channelRead(ChannelHandlerContext parent, Object message) throws Exception {
+            if (message instanceof SocketChannel child) {
+                child.pipeline().addFirst(new TransportHandler());
+            }
+            super.channelRead(parent, message);
+        }
+    }
+
+    private static final class TransportHandler extends ChannelInboundHandlerAdapter {
+        @Override
+        public void channelActive(ChannelHandlerContext context) throws Exception {
+            remember(context);
+            super.channelActive(context);
+        }
+    }
+
+    private static void remember(ChannelHandlerContext context) {
+        if (!capacity.tryAcquire()) {
+            return;
+        }
+        var channel = context.channel();
+        var key = new Endpoints(channel.localAddress(), channel.remoteAddress());
+        if (accepted.putIfAbsent(key, context) != null) {
+            capacity.release();
+            return;
+        }
+        channel.closeFuture().addListener(ignored -> {
+            if (accepted.remove(key, context)) {
+                capacity.release();
+            }
+        });
+    }
+
     private static final class Capturing implements Transport {
         private final Transport delegate;
 
@@ -138,29 +173,7 @@ public final class HttpTransportCapture implements VertxServiceProvider {
             if (domain) return factory;
             return () -> {
                 var server = factory.newChannel();
-                server.pipeline().addFirst(new ChannelInboundHandlerAdapter() {
-                    @Override
-                    public void channelRead(ChannelHandlerContext parent, Object message) throws Exception {
-                        if (message instanceof SocketChannel child)
-                            child.pipeline().addFirst(new ChannelInboundHandlerAdapter() {
-                                @Override
-                                public void channelActive(ChannelHandlerContext context) throws Exception {
-                                    var key = new Endpoints(
-                                            context.channel().localAddress(),
-                                            context.channel().remoteAddress());
-                                    if (capacity.tryAcquire()) {
-                                        if (accepted.putIfAbsent(key, context) != null) capacity.release();
-                                        else
-                                            context.channel().closeFuture().addListener(ignored -> {
-                                                if (accepted.remove(key, context)) capacity.release();
-                                            });
-                                    }
-                                    super.channelActive(context);
-                                }
-                            });
-                        super.channelRead(parent, message);
-                    }
-                });
+                server.pipeline().addFirst(new AcceptHandler());
                 return server;
             };
         }

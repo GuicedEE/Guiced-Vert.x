@@ -8,10 +8,8 @@ import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthenticationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Vertx;
 import io.vertx.ext.auth.authentication.AuthenticationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -30,16 +28,25 @@ import lombok.extern.log4j.Log4j2;
  */
 @Log4j2
 public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider {
-    @Getter
     private static io.vertx.ext.auth.ldap.LdapAuthentication ldapAuth;
 
-    @Getter
+    public static synchronized io.vertx.ext.auth.ldap.LdapAuthentication getLdapAuth() {
+        return ldapAuth;
+    }
+
     private static LdapAuthOptions ldapAuthOptions;
+
+    public static synchronized LdapAuthOptions getLdapAuthOptions() {
+        return ldapAuthOptions;
+    }
 
     @Override
     public AuthenticationProvider getAuthenticationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        ldapAuthOptions = discoverOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthenticationProvider initializeProvider() {
+        ldapAuthOptions = Discovery.singleAnnotation(LdapAuthOptions.class).orElse(null);
 
         if (ldapAuthOptions == null) {
             log.debug("No @LdapAuthOptions annotation found — LDAP provider not activated");
@@ -80,12 +87,6 @@ public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider
         }
     }
 
-    // ── Annotation discovery ────────────────────────────
-
-    private LdapAuthOptions discoverOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(LdapAuthOptions.class).orElse(null);
-    }
-
     // ── Env / placeholder helpers ───────────────────────
 
     private static String resolveString(String envKey, String annotationValue, String fallback) {
@@ -94,7 +95,7 @@ public class LdapAuthenticationProvider implements IGuicedAuthenticationProvider
                 annotationValue != null && !annotationValue.isBlank() ? annotationValue : fallback);
     }
 
-    public static void reset() {
+    public static synchronized void reset() {
         ldapAuth = null;
         ldapAuthOptions = null;
     }

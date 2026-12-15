@@ -106,6 +106,19 @@ class VertxShutdownOwnershipTest {
     }
 
     @Test
+    void sharedRuntimeLookupReportsPendingAndFailedStartup() throws Exception {
+        var pending = Promise.<Vertx>promise();
+        set("starting", pending.future());
+        var notReady = assertThrows(IllegalStateException.class, VertXPreStartup::getVertx);
+        assertNull(notReady.getCause());
+
+        var startupFailure = new IllegalArgumentException("fixture-start-failure");
+        pending.fail(startupFailure);
+        var failed = assertThrows(IllegalStateException.class, VertXPreStartup::getVertx);
+        assertSame(startupFailure, failed.getCause());
+    }
+
+    @Test
     void startupCleanupFailureIsNotConvertedIntoSuccessfulShutdown() throws Exception {
         set("starting", Future.failedFuture("fixture-start-failure"));
         set("resourceClosing", Future.failedFuture("fixture-cleanup-failure"));

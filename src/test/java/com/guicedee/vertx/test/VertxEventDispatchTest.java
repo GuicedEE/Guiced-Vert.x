@@ -51,6 +51,16 @@ class VertxEventDispatchTest {
     }
 
     @Test
+    void eventLoopDispatchUsesTheRuntimeSuppliedByItsCaller() throws Exception {
+        var independent = Vertx.vertx();
+        try {
+            assertEquals("independent:ping", request(independent, "runtime", String.class, "ping"));
+        } finally {
+            await(independent.close());
+        }
+    }
+
+    @Test
     void eventLoopReportsThrownAndAsyncFailuresToTheRequester() throws Exception {
         assertRecipientFailure("throwing", "thrown failure");
         assertRecipientFailure("uni", "uni failure");
@@ -83,14 +93,18 @@ class VertxEventDispatchTest {
     }
 
     private static Object request(String name, Class<?> parameter, Object body) throws Exception {
+        return request(vertx, name, parameter, body);
+    }
+
+    private static Object request(Vertx runtime, String name, Class<?> parameter, Object body) throws Exception {
         String address = "coverage.dispatch." + name;
         var method = Fixture.class.getMethod(name, parameter);
         var options = method.getAnnotation(VertxEventDefinition.class);
-        var consumer = vertx.eventBus().localConsumer(address)
-                .handler(message -> VertxEventRegistry.dispatch(vertx, message, method, Fixture.class, options));
+        var consumer = runtime.eventBus().localConsumer(address)
+                .handler(message -> VertxEventRegistry.dispatch(runtime, message, method, Fixture.class, options));
         try {
             await(consumer.completion());
-            return await(vertx.eventBus().request(address, body)).body();
+            return await(runtime.eventBus().request(address, body)).body();
         } finally {
             await(consumer.unregister());
         }
@@ -101,6 +115,11 @@ class VertxEventDispatchTest {
     }
 
     public static class Fixture {
+        public String runtime(String body) {
+            var owner = Vertx.currentContext().owner();
+            return (owner == vertx ? "shared:" : "independent:") + body;
+        }
+
         public Uni<String> uni(String body) {
             return "fail".equals(body) ? Uni.createFrom().failure(new IllegalArgumentException("uni failure"))
                     : Uni.createFrom().item("uni:" + body);

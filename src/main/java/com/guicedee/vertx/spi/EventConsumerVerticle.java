@@ -46,33 +46,9 @@ public class EventConsumerVerticle extends AbstractVerticle {
                 consumer = vertx.eventBus().consumer(address);
             }
 
-            // Note: buffering configuration (maxBufferedMessages) may not be supported across all Vert.x versions.
-            // If supported in your version, you can enable it here.
-
-            consumer.handler(message -> {
-                vertx.runOnContext(v -> VertxEventRegistry.dispatch(
-                                vertx, message, targetMethod, targetClass, definition)
-                        .subscribe()
-                        .with(
-                                ignored -> {
-                                    /* no-op */
-                                },
-                                ex -> {
-                                    Throwable cause = (ex instanceof java.lang.reflect.InvocationTargetException
-                                                    && ex.getCause() != null)
-                                            ? ex.getCause()
-                                            : ex;
-                                    log.error(
-                                            "Error dispatching message for {}: {}",
-                                            message.address(),
-                                            cause.getMessage(),
-                                            cause);
-                                    try {
-                                        message.fail(500, String.valueOf(cause.getMessage()));
-                                    } catch (Throwable ignored2) {
-                                    }
-                                }));
-            });
+            consumer.handler(message -> vertx.runOnContext(
+                    ignored -> VertxEventRegistry.dispatchConsumerMessage(
+                            vertx, message, targetMethod, targetClass, definition)));
 
             log.debug(
                     "Registered consumer on address '{}' in verticle {} (localOnly={})",
@@ -80,7 +56,7 @@ public class EventConsumerVerticle extends AbstractVerticle {
                     this.getClass().getSimpleName(),
                     localOnly);
             consumer.completion().onComplete(startPromise);
-        } catch (Throwable t) {
+        } catch (RuntimeException t) {
             log.error("Failed to start EventConsumerVerticle for {}", address, t);
             startPromise.tryFail(t);
         }

@@ -7,10 +7,8 @@ import com.guicedee.client.utils.ClassLoading;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthorizationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Vertx;
 import io.vertx.ext.auth.authorization.AuthorizationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -29,13 +27,19 @@ public class PropertyFileAuthorizationProvider implements IGuicedAuthorizationPr
         // No config required
     }
 
-    @Getter
     private static io.vertx.ext.auth.properties.PropertyFileAuthorization propertyFileAuthz;
+
+    public static synchronized io.vertx.ext.auth.properties.PropertyFileAuthorization getPropertyFileAuthz() {
+        return propertyFileAuthz;
+    }
 
     @Override
     public AuthorizationProvider getAuthorizationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        PropertyFileAuthOptions ann = discoverOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthorizationProvider initializeProvider() {
+        PropertyFileAuthOptions ann = Discovery.singleAnnotation(PropertyFileAuthOptions.class).orElse(null);
 
         if (ann == null) {
             log.debug("No @PropertyFileAuthOptions found — property file authorization not activated");
@@ -59,11 +63,7 @@ public class PropertyFileAuthorizationProvider implements IGuicedAuthorizationPr
         }
     }
 
-    private PropertyFileAuthOptions discoverOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(PropertyFileAuthOptions.class).orElse(null);
-    }
-
-    public static void reset() {
+    public static synchronized void reset() {
         propertyFileAuthz = null;
     }
 

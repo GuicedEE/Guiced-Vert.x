@@ -29,11 +29,17 @@ import java.util.*;
  */
 @Log4j2
 public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup> {
-    @Getter
     private static AuthOptions authOptions;
 
-    @Getter
+    public static synchronized AuthOptions getAuthOptions() {
+        return authOptions;
+    }
+
     private static ChainAuth chainAuth;
+
+    public static synchronized ChainAuth getChainAuth() {
+        return chainAuth;
+    }
 
     @Getter
     private static final List<AuthenticationProvider> authenticationProviders = new ArrayList<>();
@@ -41,8 +47,11 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
     @Getter
     private static final List<AuthorizationProvider> authorizationProviders = new ArrayList<>();
 
-    @Getter
     private static KeyStoreOptions keyStoreOptions;
+
+    public static synchronized KeyStoreOptions getKeyStoreOptions() {
+        return keyStoreOptions;
+    }
 
     @Getter
     private static final List<PubSecKeyOptions> pubSecKeyOptionsList = new ArrayList<>();
@@ -65,8 +74,14 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
 
     @Override
     public List<Future<Boolean>> onStartup() {
+        return initializeAuthentication();
+    }
+
+    private static synchronized List<Future<Boolean>> initializeAuthentication() {
         ScanResult scanResult = Discovery.scanResult();
-        discoverAuthOptions(scanResult);
+        authOptions = Discovery.singleAnnotation(AuthOptions.class)
+                .map(VertxAuthPreStartup::wrapAuthOptions)
+                .orElse(null);
 
         // Load any explicitly-registered (ServiceLoader / module-info provides) custom providers up
         // front — these are an opt-in signal that auth is wanted, independent of the annotations.
@@ -91,77 +106,47 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
             applyAuthOptions(authOptions);
         }
 
-        // Get the service set via standard Guiced loading (handles ServiceLoader + ClassGraph)
-        // Then dynamically add ClassGraph-discovered providers for optional auth modules
-        // that aren't declared in module-info provides (to avoid ClassNotFoundException with requires static)
-        for (Class<?> classInfo : Discovery.implementations(IGuicedAuthenticationProvider.class)) {
-            try {
-                Class<? extends IGuicedAuthenticationProvider> implClass =
-                        (Class<? extends IGuicedAuthenticationProvider>) classInfo;
-                if (implClass.isInterface() || java.lang.reflect.Modifier.isAbstract(implClass.getModifiers())) {
-                    continue;
-                }
-                // Only add if not already present from ServiceLoader
-                if (authProviderSet.stream().noneMatch(p -> p.getClass().equals(implClass))) {
-                    IGuicedAuthenticationProvider instance =
-                            implClass.getDeclaredConstructor().newInstance();
-                    authProviderSet.add(instance);
-                    log.debug("Dynamically added authentication provider: {}", implClass.getName());
-                }
-            } catch (NoClassDefFoundError e) {
-                log.debug(
-                        "Skipping authentication provider {} - optional dependency not available: {}",
-                        classInfo.getName(),
-                        e.getMessage());
-            } catch (Exception e) {
-                log.warn("Failed to instantiate authentication provider {}: {}", classInfo.getName(), e.getMessage());
-            }
-        }
-        IGuiceContext.getAllLoadedServices().put(IGuicedAuthenticationProvider.class, authProviderSet);
+        addDiscoveredProviders(IGuicedAuthenticationProvider.class, authProviderSet);
         for (IGuicedAuthenticationProvider spiProvider : authProviderSet) {
             AuthenticationProvider provider = spiProvider.getAuthenticationProvider();
             if (provider != null) {
                 authenticationProviders.add(provider);
-                log.info(
-                        "Registered authentication provider: {}",
-                        spiProvider.getClass().getName());
+                log.info("Registered authentication provider: {}", spiProvider.getClass().getName());
             }
         }
-
-        // Same pattern for authorization providers
-        for (Class<?> classInfo : Discovery.implementations(IGuicedAuthorizationProvider.class)) {
-            try {
-                Class<? extends IGuicedAuthorizationProvider> implClass =
-                        (Class<? extends IGuicedAuthorizationProvider>) classInfo;
-                if (implClass.isInterface() || java.lang.reflect.Modifier.isAbstract(implClass.getModifiers())) {
-                    continue;
-                }
-                if (authzProviderSet.stream().noneMatch(p -> p.getClass().equals(implClass))) {
-                    IGuicedAuthorizationProvider instance =
-                            implClass.getDeclaredConstructor().newInstance();
-                    authzProviderSet.add(instance);
-                    log.debug("Dynamically added authorization provider: {}", implClass.getName());
-                }
-            } catch (NoClassDefFoundError e) {
-                log.debug(
-                        "Skipping authorization provider {} - optional dependency not available: {}",
-                        classInfo.getName(),
-                        e.getMessage());
-            } catch (Exception e) {
-                log.warn("Failed to instantiate authorization provider {}: {}", classInfo.getName(), e.getMessage());
-            }
-        }
-        IGuiceContext.getAllLoadedServices().put(IGuicedAuthorizationProvider.class, authzProviderSet);
+        addDiscoveredProviders(IGuicedAuthorizationProvider.class, authzProviderSet);
         for (IGuicedAuthorizationProvider spiProvider : authzProviderSet) {
             AuthorizationProvider provider = spiProvider.getAuthorizationProvider();
             if (provider != null) {
                 authorizationProviders.add(provider);
-                log.info(
-                        "Registered authorization provider: {}",
-                        spiProvider.getClass().getName());
+                log.info("Registered authorization provider: {}", spiProvider.getClass().getName());
             }
         }
+        buildChain();
+        configurePrng();
+        log.debug("Vert.x auth startup complete: {} authentication provider(s), {} authorization provider(s)",
+                authenticationProviders.size(), authorizationProviders.size());
+        return List.of(Future.succeededFuture(true));
+    }
 
+    private static <P> void addDiscoveredProviders(Class<P> serviceType, Set<P> providers) {
+        for (Class<?> candidate : Discovery.implementations(serviceType)) {
+            try {
+                Class<? extends P> type = candidate.asSubclass(serviceType);
+                if (Discovery.isConcrete(type) && providers.stream().noneMatch(provider -> provider.getClass() == type)) {
+                    providers.add(type.getDeclaredConstructor().newInstance());
+                    log.debug("Dynamically added {} provider {}", serviceType.getSimpleName(), type.getName());
+                }
+            } catch (NoClassDefFoundError unavailable) {
+                log.debug("Skipping optional provider {}", candidate.getName(), unavailable);
+            } catch (ReflectiveOperationException | RuntimeException failure) {
+                log.warn("Failed to instantiate provider {}", candidate.getName(), failure);
+            }
+        }
+        IGuiceContext.getAllLoadedServices().put(serviceType, providers);
+    }
+
+    private static void buildChain() {
         // Build ChainAuth if there are authentication providers
         if (!authenticationProviders.isEmpty()) {
             AuthOptions.ChainMode mode = authOptions != null ? authOptions.chainMode() : AuthOptions.ChainMode.ANY;
@@ -178,15 +163,6 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
                     authenticationProviders.size());
         }
 
-        // Configure PRNG system properties
-        configurePrng();
-
-        log.debug(
-                "🔐 Vert.x auth startup complete: {} authentication provider(s), {} authorization provider(s)",
-                authenticationProviders.size(),
-                authorizationProviders.size());
-
-        return List.of(Future.succeededFuture(true));
     }
 
     /**
@@ -195,7 +171,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
      * not configured. Annotations are looked up by FQN so optional modules absent from the
      * module path are simply not found (rather than failing the scan).
      */
-    private boolean hasAnyAuthAnnotation(ScanResult scanResult) {
+    private static boolean hasAnyAuthAnnotation(ScanResult scanResult) {
         if (AUTH_OPTION_ANNOTATIONS.stream().anyMatch(Discovery::hasRegisteredAnnotation)) return true;
         if (scanResult == null) return false;
         for (String annotationName : AUTH_OPTION_ANNOTATIONS) {
@@ -208,13 +184,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
         return false;
     }
 
-    private void discoverAuthOptions(ScanResult scanResult) {
-        authOptions = Discovery.singleAnnotation(AuthOptions.class)
-                .map(this::wrapAuthOptions)
-                .orElse(null);
-    }
-
-    private AuthOptions wrapAuthOptions(AuthOptions ann) {
+    private static AuthOptions wrapAuthOptions(AuthOptions ann) {
         return new AuthOptions() {
             @Override
             public Class<? extends java.lang.annotation.Annotation> annotationType() {
@@ -265,7 +235,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
                 "VERTX_AUTH_LEEWAY", String.valueOf(options == null ? 0 : options.leeway())));
     }
 
-    private void applyAuthOptions(AuthOptions opts) {
+    private static void applyAuthOptions(AuthOptions opts) {
         // KeyStore configuration
         AuthKeyStore ks = opts.keyStore();
         String ksPath = env("KEYSTORE_PATH", ks.path());
@@ -287,9 +257,10 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
         // PubSecKey configuration
         for (int i = 0; i < opts.pubSecKeys().length; i++) {
             AuthPubSecKey psk = opts.pubSecKeys()[i];
-            String algorithm = env("PUBSECKEY_" + i + "_ALGORITHM", psk.algorithm());
-            String buffer = env("PUBSECKEY_" + i + "_BUFFER", psk.buffer());
-            String path = env("PUBSECKEY_" + i + "_PATH", psk.path());
+            String prefix = "PUBSECKEY_" + i;
+            String algorithm = env(prefix + "_ALGORITHM", psk.algorithm());
+            String buffer = env(prefix + "_BUFFER", psk.buffer());
+            String path = env(prefix + "_PATH", psk.path());
 
             if (!algorithm.isBlank()) {
                 PubSecKeyOptions options = new PubSecKeyOptions().setAlgorithm(algorithm);
@@ -313,7 +284,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
         }
     }
 
-    private void configurePrng() {
+    private static void configurePrng() {
         if (authOptions == null) {
             return;
         }
@@ -344,7 +315,7 @@ public class VertxAuthPreStartup implements IGuicePreStartup<VertxAuthPreStartup
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset() {
+    public static synchronized void reset() {
         authOptions = null;
         chainAuth = null;
         authenticationProviders.clear();

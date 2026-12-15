@@ -8,14 +8,12 @@ import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthenticationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpClientOptions;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.auth.JWTOptions;
 import io.vertx.ext.auth.authentication.AuthenticationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 import java.util.List;
@@ -48,16 +46,25 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Log4j2
 public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvider {
-    @Getter
     private static io.vertx.ext.auth.oauth2.OAuth2Auth oauth2Auth;
 
-    @Getter
+    public static synchronized io.vertx.ext.auth.oauth2.OAuth2Auth getOauth2Auth() {
+        return oauth2Auth;
+    }
+
     private static OAuth2Options oauth2Options;
+
+    public static synchronized OAuth2Options getOauth2Options() {
+        return oauth2Options;
+    }
 
     @Override
     public AuthenticationProvider getAuthenticationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        oauth2Options = discoverOAuth2Options(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthenticationProvider initializeProvider() {
+        oauth2Options = Discovery.singleAnnotation(OAuth2Options.class).orElse(null);
 
         if (oauth2Options == null) {
             log.debug("No @OAuth2Options annotation found — OAuth2 provider not activated");
@@ -91,7 +98,7 @@ public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvid
 
     // ── Provider creation ───────────────────────────────
 
-    private io.vertx.ext.auth.oauth2.OAuth2Auth createProvider(
+    private static io.vertx.ext.auth.oauth2.OAuth2Auth createProvider(
             Vertx vertx,
             io.vertx.ext.auth.oauth2.OAuth2Options opts,
             WellKnownProvider provider,
@@ -115,12 +122,12 @@ public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvid
         };
     }
 
-    private io.vertx.ext.auth.oauth2.OAuth2Auth awaitFuture(Future<io.vertx.ext.auth.oauth2.OAuth2Auth> future) {
+    private static io.vertx.ext.auth.oauth2.OAuth2Auth awaitFuture(Future<io.vertx.ext.auth.oauth2.OAuth2Auth> future) {
         // Blocking during startup is acceptable — this runs inside IGuicePreStartup
         return future.toCompletionStage().toCompletableFuture().join();
     }
 
-    private void installMissingKeyHandler(io.vertx.ext.auth.oauth2.OAuth2Auth auth) {
+    private static void installMissingKeyHandler(io.vertx.ext.auth.oauth2.OAuth2Auth auth) {
         final AtomicBoolean updating = new AtomicBoolean(false);
         auth.missingKeyHandler(keyId -> {
             if (updating.compareAndSet(false, true)) {
@@ -137,7 +144,7 @@ public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvid
 
     // ── Options builder ─────────────────────────────────
 
-    private io.vertx.ext.auth.oauth2.OAuth2Options buildVertxOAuth2Options(
+    private static io.vertx.ext.auth.oauth2.OAuth2Options buildVertxOAuth2Options(
             OAuth2Options ann, String clientId, String clientSecret) {
         var opts = new io.vertx.ext.auth.oauth2.OAuth2Options();
         opts.setClientId(clientId);
@@ -171,31 +178,7 @@ public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvid
         String scopeSeparator = resolveString("SCOPE_SEPARATOR", ann.scopeDelimiter(), " ");
         opts.setScopeSeparator(scopeSeparator);
 
-        // JWT options
-        OAuth2JwtOptions jwt = ann.jwtOptions();
-        var jwtOpts = new JWTOptions();
-
-        String audience = resolveString("JWT_AUDIENCE", jwt.audience(), "");
-        if (!audience.isBlank()) {
-            jwtOpts.addAudience(audience);
-        }
-        String issuer = resolveString("JWT_ISSUER", jwt.issuer(), "");
-        if (!issuer.isBlank()) {
-            jwtOpts.setIssuer(issuer);
-        }
-        int leeway = Integer.parseInt(env(
-                "JWT_LEEWAY",
-                String.valueOf(
-                        jwt.leeway() < 0
-                                ? com.guicedee.vertx.auth.VertxAuthPreStartup.resolveLeeway()
-                                : jwt.leeway())));
-        if (leeway > 0) {
-            jwtOpts.setLeeway(leeway);
-        }
-        boolean ignoreExp = Boolean.parseBoolean(env("JWT_IGNORE_EXPIRATION", String.valueOf(jwt.ignoreExpiration())));
-        jwtOpts.setIgnoreExpiration(ignoreExp);
-
-        opts.setJWTOptions(jwtOpts);
+        opts.setJWTOptions(jwtValidationOptions(ann.jwtOptions()));
 
         // Extra parameters
         String extra = resolveString("EXTRA_PARAMETERS", ann.extraParameters(), "");
@@ -227,7 +210,34 @@ public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvid
         return opts;
     }
 
-    private io.vertx.ext.auth.oauth2.OAuth2FlowType mapFlow(OAuth2Flow flow) {
+    private static JWTOptions jwtValidationOptions(OAuth2JwtOptions jwt) {
+        var jwtOpts = new JWTOptions();
+
+        String audience = resolveString("JWT_AUDIENCE", jwt.audience(), "");
+        if (!audience.isBlank()) {
+            jwtOpts.addAudience(audience);
+        }
+        String issuer = resolveString("JWT_ISSUER", jwt.issuer(), "");
+        if (!issuer.isBlank()) {
+            jwtOpts.setIssuer(issuer);
+        }
+        int leeway = Integer.parseInt(env(
+                "JWT_LEEWAY",
+                String.valueOf(
+                        jwt.leeway() < 0
+                                ? com.guicedee.vertx.auth.VertxAuthPreStartup.resolveLeeway()
+                                : jwt.leeway())));
+        if (leeway > 0) {
+            jwtOpts.setLeeway(leeway);
+        }
+        boolean ignoreExp = Boolean.parseBoolean(env("JWT_IGNORE_EXPIRATION", String.valueOf(jwt.ignoreExpiration())));
+        jwtOpts.setIgnoreExpiration(ignoreExp);
+
+        return jwtOpts;
+
+    }
+
+    private static io.vertx.ext.auth.oauth2.OAuth2FlowType mapFlow(OAuth2Flow flow) {
         return switch (flow) {
             case AUTH_CODE -> io.vertx.ext.auth.oauth2.OAuth2FlowType.AUTH_CODE;
             case PASSWORD -> io.vertx.ext.auth.oauth2.OAuth2FlowType.PASSWORD;
@@ -236,18 +246,12 @@ public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvid
         };
     }
 
-    private WellKnownProvider resolveWellKnownProvider(OAuth2Options ann) {
+    private static WellKnownProvider resolveWellKnownProvider(OAuth2Options ann) {
         String envProvider = env("WELL_KNOWN_PROVIDER", null);
         if (envProvider != null && !envProvider.isBlank()) {
             return WellKnownProvider.valueOf(envProvider);
         }
         return ann.wellKnownProvider();
-    }
-
-    // ── Annotation discovery ────────────────────────────
-
-    private OAuth2Options discoverOAuth2Options(ScanResult scanResult) {
-        return Discovery.singleAnnotation(OAuth2Options.class).orElse(null);
     }
 
     // ── Env / placeholder helpers ───────────────────────
@@ -269,7 +273,7 @@ public class OAuth2AuthenticationProvider implements IGuicedAuthenticationProvid
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset() {
+    public static synchronized void reset() {
         if (oauth2Auth != null) {
             oauth2Auth.close();
         }

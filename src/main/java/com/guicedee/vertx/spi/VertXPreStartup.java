@@ -29,7 +29,8 @@ import java.util.ServiceLoader;
  */
 @Getter
 public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuicePreDestroy<VertXPreStartup> {
-    private static volatile Vertx vertx;
+    // Guarded by the class monitor together with the startup and shutdown futures.
+    private static Vertx vertx;
     private static Future<Void> closing;
     private static Future<Vertx> starting;
     private static Future<Void> resourceClosing;
@@ -58,216 +59,208 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
             resource = io.vertx.core.Promise.promise();
             starting = resource.future();
         }
-        try {
-            Class.forName("com.guicedee.client.scopes.CallScoper");
-            VertxBuilder builder = Vertx.builder();
-            VertxOptions options = configureVertxOptions();
-            builder = applyServiceLoaderConfigurations(builder, options);
-            Future<Vertx> created = clusterMode ? builder.buildClustered() : Future.succeededFuture(builder.build());
-            created.onComplete(result -> {
-                if (result.failed()) {
-                    resource.tryFail(result.cause());
-                    return;
-                }
-                Vertx instance = result.result();
-                synchronized (VertXPreStartup.class) {
-                    vertx = instance;
-                }
-                try {
-                    VertxEventRegistry.scanAndRegisterEvents();
-                    CodecRegistry.createAndRegisterCodecsForAllEventTypes(instance);
-                    resource.tryComplete(instance);
-                } catch (Throwable failure) {
-                    closeInstance(instance).onComplete(closed -> resource.tryFail(failure));
-                }
-            });
-        } catch (Throwable failure) {
-            resource.tryFail(failure);
-        }
+        Future.<Vertx>future(created -> {
+            try {
+                Class.forName("com.guicedee.client.scopes.CallScoper");
+            } catch (ClassNotFoundException failure) {
+                created.fail(failure);
+                return;
+            }
+            VertxBuilder builder = applyServiceLoaderConfigurations(Vertx.builder(), configureVertxOptions());
+            if (clusterMode) {
+                builder.buildClustered().onComplete(created);
+            } else {
+                created.complete(builder.build());
+            }
+        }).compose(VertXPreStartup::registerRuntime).onComplete(resource);
         return List.of(resource.future().map(true));
+    }
+
+    private static Future<Vertx> registerRuntime(Vertx instance) {
+        synchronized (VertXPreStartup.class) {
+            vertx = instance;
+        }
+        return Future.<Vertx>future(registered -> {
+            VertxEventRegistry.scanAndRegisterEvents();
+            CodecRegistry.createAndRegisterCodecsForAllEventTypes(instance);
+            registered.complete(instance);
+        }).recover(failure -> closeInstance(instance).transform(closed -> Future.failedFuture(failure)));
     }
 
     private VertxOptions configureVertxOptions() {
         VertxOptions options = new VertxOptions();
-        // Process the @VertX annotation
-        var vertxStaticConfig = Discovery.annotations(VertX.class);
-        if (vertxStaticConfig.size() > 1) {
-            throw new RuntimeException("Only one VertX configuration may be defined");
-        }
-        VertX annotation = vertxStaticConfig.isEmpty() ? null : vertxStaticConfig.getFirst();
-        VertX wrappedVertX = new VertX() {
-            @Override
-            public Class<? extends java.lang.annotation.Annotation> annotationType() {
-                return VertX.class;
-            }
-
-            @Override
-            public int eventLoopPoolSize() {
-                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_EVENT_LOOP_POOL_SIZE",
-                        String.valueOf(
-                                (annotation == null || annotation.eventLoopPoolSize() == -1
-                                        ? options.getEventLoopPoolSize()
-                                        : annotation.eventLoopPoolSize()))));
-            }
-
-            @Override
-            public int workerPoolSize() {
-                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_WORKER_POOL_SIZE",
-                        String.valueOf(
-                                (annotation == null ? options.getWorkerPoolSize() : annotation.workerPoolSize()))));
-            }
-
-            @Override
-            public long blockedThreadCheckInterval() {
-                return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_BLOCKED_THREAD_CHECK_INTERVAL",
-                        String.valueOf(
-                                (annotation == null
-                                        ? options.getBlockedThreadCheckInterval()
-                                        : annotation.blockedThreadCheckInterval()))));
-            }
-
-            @Override
-            public java.util.concurrent.TimeUnit blockedThreadCheckIntervalTimeUnit() {
-                return java.util.concurrent.TimeUnit.valueOf(
-                        com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                                "VERTX_BLOCKED_THREAD_CHECK_INTERVAL_TIME_UNIT",
-                                (annotation == null
-                                                ? options.getBlockedThreadCheckIntervalUnit()
-                                                : annotation.blockedThreadCheckIntervalTimeUnit())
-                                        .name()));
-            }
-
-            @Override
-            public long maxEventLoopExecuteTime() {
-                return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_MAX_EVENT_LOOP_EXECUTE_TIME",
-                        String.valueOf(
-                                (annotation == null
-                                        ? options.getMaxEventLoopExecuteTime()
-                                        : annotation.maxEventLoopExecuteTime()))));
-            }
-
-            @Override
-            public java.util.concurrent.TimeUnit maxEventLoopExecuteTimeUnit() {
-                return java.util.concurrent.TimeUnit.valueOf(
-                        com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                                "VERTX_MAX_EVENT_LOOP_EXECUTE_TIME_UNIT",
-                                (annotation == null
-                                                ? options.getMaxEventLoopExecuteTimeUnit()
-                                                : annotation.maxEventLoopExecuteTimeUnit())
-                                        .name()));
-            }
-
-            @Override
-            public long maxWorkerExecuteTime() {
-                return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_MAX_WORKER_EXECUTE_TIME",
-                        String.valueOf(
-                                (annotation == null
-                                        ? options.getMaxWorkerExecuteTime()
-                                        : annotation.maxWorkerExecuteTime()))));
-            }
-
-            @Override
-            public java.util.concurrent.TimeUnit maxWorkerExecuteTimeUnit() {
-                return java.util.concurrent.TimeUnit.valueOf(
-                        com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                                "VERTX_MAX_WORKER_EXECUTE_TIME_UNIT",
-                                (annotation == null
-                                                ? options.getMaxWorkerExecuteTimeUnit()
-                                                : annotation.maxWorkerExecuteTimeUnit())
-                                        .name()));
-            }
-
-            @Override
-            public int internalBlockingPoolSize() {
-                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_INTERNAL_BLOCKING_POOL_SIZE",
-                        String.valueOf(
-                                (annotation == null
-                                        ? options.getInternalBlockingPoolSize()
-                                        : annotation.internalBlockingPoolSize()))));
-            }
-
-            @Override
-            public boolean haEnabled() {
-                return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_HA_ENABLED",
-                        String.valueOf((annotation == null ? options.isHAEnabled() : annotation.haEnabled()))));
-            }
-
-            @Override
-            public String haGroup() {
-                return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_HA_GROUP", annotation == null ? options.getHAGroup() : annotation.haGroup());
-            }
-
-            @Override
-            public int quorumSize() {
-                return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_QUORUM_SIZE",
-                        String.valueOf((annotation == null ? options.getQuorumSize() : annotation.quorumSize()))));
-            }
-
-            @Override
-            public long warningExceptionTime() {
-                return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_WARNING_EXCEPTION_TIME",
-                        String.valueOf(
-                                (annotation == null
-                                        ? options.getWarningExceptionTime()
-                                        : annotation.warningExceptionTime()))));
-            }
-
-            @Override
-            public java.util.concurrent.TimeUnit warningExceptionTimeUnit() {
-                return java.util.concurrent.TimeUnit.valueOf(
-                        com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                                "VERTX_WARNING_EXCEPTION_TIME_UNIT",
-                                (annotation == null
-                                                ? options.getWarningExceptionTimeUnit()
-                                                : annotation.warningExceptionTimeUnit())
-                                        .name()));
-            }
-
-            @Override
-            public boolean preferNativeTransport() {
-                return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_PREFER_NATIVE_TRANSPORT",
-                        String.valueOf(
-                                (annotation == null
-                                        ? options.getPreferNativeTransport()
-                                        : annotation.preferNativeTransport()))));
-            }
-
-            @Override
-            public boolean useDaemonThreads() {
-                return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_USE_DAEMON_THREADS",
-                        String.valueOf(
-                                (annotation == null
-                                        ? Boolean.TRUE.equals(options.getUseDaemonThread())
-                                        : annotation.useDaemonThreads()))));
-            }
-
-            @Override
-            public boolean disableTCCL() {
-                return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                        "VERTX_DISABLE_TCCL",
-                        String.valueOf((annotation == null ? options.getDisableTCCL() : annotation.disableTCCL()))));
-            }
-        };
-        applyVertxAnnotation(options, wrappedVertX);
-
-        // Process other configuration annotations
+        applyVertxAnnotation(options, new ResolvedVertxOptions(options, singleConfiguration(VertX.class)));
         processMetricsOptions(options);
         processFileSystemOptions(options);
         processEventBusOptions(options);
         processAddressResolverOptions(options);
         return options;
+    }
+
+    private record ResolvedVertxOptions(VertxOptions options, VertX annotation) implements VertX {
+        @Override
+        public Class<? extends java.lang.annotation.Annotation> annotationType() {
+            return VertX.class;
+        }
+
+        @Override
+        public int eventLoopPoolSize() {
+            return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_EVENT_LOOP_POOL_SIZE",
+                    String.valueOf(
+                            (annotation == null || annotation.eventLoopPoolSize() == -1
+                                    ? options.getEventLoopPoolSize()
+                                    : annotation.eventLoopPoolSize()))));
+        }
+
+        @Override
+        public int workerPoolSize() {
+            return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_WORKER_POOL_SIZE",
+                    String.valueOf(
+                            (annotation == null ? options.getWorkerPoolSize() : annotation.workerPoolSize()))));
+        }
+
+        @Override
+        public long blockedThreadCheckInterval() {
+            return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_BLOCKED_THREAD_CHECK_INTERVAL",
+                    String.valueOf(
+                            (annotation == null
+                                    ? options.getBlockedThreadCheckInterval()
+                                    : annotation.blockedThreadCheckInterval()))));
+        }
+
+        @Override
+        public java.util.concurrent.TimeUnit blockedThreadCheckIntervalTimeUnit() {
+            return java.util.concurrent.TimeUnit.valueOf(
+                    com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "VERTX_BLOCKED_THREAD_CHECK_INTERVAL_TIME_UNIT",
+                            (annotation == null
+                                            ? options.getBlockedThreadCheckIntervalUnit()
+                                            : annotation.blockedThreadCheckIntervalTimeUnit())
+                                    .name()));
+        }
+
+        @Override
+        public long maxEventLoopExecuteTime() {
+            return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_MAX_EVENT_LOOP_EXECUTE_TIME",
+                    String.valueOf(
+                            (annotation == null
+                                    ? options.getMaxEventLoopExecuteTime()
+                                    : annotation.maxEventLoopExecuteTime()))));
+        }
+
+        @Override
+        public java.util.concurrent.TimeUnit maxEventLoopExecuteTimeUnit() {
+            return java.util.concurrent.TimeUnit.valueOf(
+                    com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "VERTX_MAX_EVENT_LOOP_EXECUTE_TIME_UNIT",
+                            (annotation == null
+                                            ? options.getMaxEventLoopExecuteTimeUnit()
+                                            : annotation.maxEventLoopExecuteTimeUnit())
+                                    .name()));
+        }
+
+        @Override
+        public long maxWorkerExecuteTime() {
+            return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_MAX_WORKER_EXECUTE_TIME",
+                    String.valueOf(
+                            (annotation == null
+                                    ? options.getMaxWorkerExecuteTime()
+                                    : annotation.maxWorkerExecuteTime()))));
+        }
+
+        @Override
+        public java.util.concurrent.TimeUnit maxWorkerExecuteTimeUnit() {
+            return java.util.concurrent.TimeUnit.valueOf(
+                    com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "VERTX_MAX_WORKER_EXECUTE_TIME_UNIT",
+                            (annotation == null
+                                            ? options.getMaxWorkerExecuteTimeUnit()
+                                            : annotation.maxWorkerExecuteTimeUnit())
+                                    .name()));
+        }
+
+        @Override
+        public int internalBlockingPoolSize() {
+            return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_INTERNAL_BLOCKING_POOL_SIZE",
+                    String.valueOf(
+                            (annotation == null
+                                    ? options.getInternalBlockingPoolSize()
+                                    : annotation.internalBlockingPoolSize()))));
+        }
+
+        @Override
+        public boolean haEnabled() {
+            return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_HA_ENABLED",
+                    String.valueOf((annotation == null ? options.isHAEnabled() : annotation.haEnabled()))));
+        }
+
+        @Override
+        public String haGroup() {
+            return com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_HA_GROUP", annotation == null ? options.getHAGroup() : annotation.haGroup());
+        }
+
+        @Override
+        public int quorumSize() {
+            return Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_QUORUM_SIZE",
+                    String.valueOf((annotation == null ? options.getQuorumSize() : annotation.quorumSize()))));
+        }
+
+        @Override
+        public long warningExceptionTime() {
+            return Long.parseLong(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_WARNING_EXCEPTION_TIME",
+                    String.valueOf(
+                            (annotation == null
+                                    ? options.getWarningExceptionTime()
+                                    : annotation.warningExceptionTime()))));
+        }
+
+        @Override
+        public java.util.concurrent.TimeUnit warningExceptionTimeUnit() {
+            return java.util.concurrent.TimeUnit.valueOf(
+                    com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                            "VERTX_WARNING_EXCEPTION_TIME_UNIT",
+                            (annotation == null
+                                            ? options.getWarningExceptionTimeUnit()
+                                            : annotation.warningExceptionTimeUnit())
+                                    .name()));
+        }
+
+        @Override
+        public boolean preferNativeTransport() {
+            return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_PREFER_NATIVE_TRANSPORT",
+                    String.valueOf(
+                            (annotation == null
+                                    ? options.getPreferNativeTransport()
+                                    : annotation.preferNativeTransport()))));
+        }
+
+        @Override
+        public boolean useDaemonThreads() {
+            return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_USE_DAEMON_THREADS",
+                    String.valueOf(
+                            (annotation == null
+                                    ? Boolean.TRUE.equals(options.getUseDaemonThread())
+                                    : annotation.useDaemonThreads()))));
+        }
+
+        @Override
+        public boolean disableTCCL() {
+            return Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
+                    "VERTX_DISABLE_TCCL",
+                    String.valueOf((annotation == null ? options.getDisableTCCL() : annotation.disableTCCL()))));
+        }
     }
 
     private void applyVertxAnnotation(VertxOptions options, VertX annotation) {
@@ -395,13 +388,8 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
                         annotation == null
                                 ? java.util.concurrent.TimeUnit.MILLISECONDS.name()
                                 : annotation.hostsRefreshPeriodUnit().name())));
-        String servers = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                "VERTX_ADDR_RESOLVER_SERVERS", ",", annotation == null ? new String[0] : annotation.servers());
-        if (!servers.isBlank())
-            resolved.setServers(java.util.Arrays.stream(servers.split(","))
-                    .map(String::trim)
-                    .filter(v -> !v.isEmpty())
-                    .toList());
+        applyListOption("VERTX_ADDR_RESOLVER_SERVERS", annotation == null ? new String[0] : annotation.servers(),
+                resolved::setServers);
         resolved.setRotateServers(Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                 "VERTX_ADDR_RESOLVER_ROTATE_SERVERS",
                 String.valueOf(annotation == null ? resolved.isRotateServers() : annotation.rotateServers()))));
@@ -429,34 +417,41 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
         resolved.setRdFlag(Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                 "VERTX_ADDR_RESOLVER_RD_FLAG",
                 String.valueOf(annotation == null ? resolved.getRdFlag() : annotation.rdFlag()))));
-        String searchDomains = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
-                "VERTX_ADDR_RESOLVER_SEARCH_DOMAINS",
-                ",",
-                annotation == null ? new String[0] : annotation.searchDomains());
-        if (!searchDomains.isBlank())
-            resolved.setSearchDomains(java.util.Arrays.stream(searchDomains.split(","))
-                    .map(String::trim)
-                    .filter(v -> !v.isEmpty())
-                    .toList());
+        applyListOption("VERTX_ADDR_RESOLVER_SEARCH_DOMAINS", annotation == null ? new String[0] : annotation.searchDomains(),
+                resolved::setSearchDomains);
+        applyDnsFlags(resolved, annotation);
+        options.setAddressResolverOptions(resolved);
+    }
+
+    private static void applyDnsFlags(io.vertx.core.dns.AddressResolverOptions resolved, AddressResolverOptions annotation) {
+        int ndots = annotation == null || annotation.ndots() == -1 ? resolved.getNdots() : annotation.ndots();
+        boolean optResourceEnabled = annotation == null ? resolved.isOptResourceEnabled() : annotation.optResourceEnabled();
+        boolean roundRobinInetAddress =
+                annotation == null ? resolved.isRoundRobinInetAddress() : annotation.roundRobinInetAddress();
         resolved.setNdots(Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                 "VERTX_ADDR_RESOLVER_NDOTS",
                 String.valueOf(
-                        annotation == null || annotation.ndots() == -1 ? resolved.getNdots() : annotation.ndots()))));
+                        ndots))));
         resolved.setOptResourceEnabled(
                 Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                         "VERTX_ADDR_RESOLVER_OPT_RESOURCE_ENABLED",
                         String.valueOf(
-                                annotation == null
-                                        ? resolved.isOptResourceEnabled()
-                                        : annotation.optResourceEnabled()))));
+                                optResourceEnabled))));
         resolved.setRoundRobinInetAddress(
                 Boolean.parseBoolean(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                         "VERTX_ADDR_RESOLVER_ROUND_ROBIN",
                         String.valueOf(
-                                annotation == null
-                                        ? resolved.isRoundRobinInetAddress()
-                                        : annotation.roundRobinInetAddress()))));
-        options.setAddressResolverOptions(resolved);
+                                roundRobinInetAddress))));
+    }
+
+    private static void applyListOption(String key, String[] defaults, java.util.function.Consumer<List<String>> apply) {
+        String value = com.guicedee.client.Environment.getSystemPropertyOrEnvironment(key, ",", defaults);
+        if (!value.isBlank()) {
+            apply.accept(java.util.Arrays.stream(value.split(","))
+                    .map(String::trim)
+                    .filter(item -> !item.isEmpty())
+                    .toList());
+        }
     }
 
     private static <A extends java.lang.annotation.Annotation> A singleConfiguration(Class<A> type) {
@@ -495,6 +490,12 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
         if (vertx == null) {
             new VertXPreStartup().onStartup();
         }
+        if (starting != null && starting.failed()) {
+            throw new IllegalStateException("Vertx startup failed", starting.cause());
+        }
+        if (vertx == null) {
+            throw new IllegalStateException("Vertx is not ready");
+        }
         return vertx;
     }
 
@@ -503,11 +504,15 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
         if (resourceClosing == null) {
             try {
                 resourceClosing = instance.close();
-            } catch (Throwable failure) {
+            } catch (RuntimeException failure) {
                 resourceClosing = Future.failedFuture(failure);
             }
         }
         return resourceClosing;
+    }
+
+    private static Future<Void> closeIfPresent(Vertx instance) {
+        return instance == null ? Future.succeededFuture() : closeInstance(instance);
     }
 
     public static synchronized Future<Void> closeVertx() {
@@ -515,22 +520,14 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
         var completion = io.vertx.core.Promise.<Void>promise();
         closing = completion.future();
         Vertx retained = vertx;
-        Future<Void> stopped;
-        try {
-            // A clustered or synchronously delayed startup can produce its resource
-            // after shutdown begins. Await that result and close it before completing.
-            stopped = starting == null
-                    ? (retained == null ? Future.succeededFuture() : closeInstance(retained))
-                    : starting.transform(result -> {
-                        synchronized (VertXPreStartup.class) {
-                            if (result.succeeded()) return closeInstance(result.result());
-                            if (resourceClosing != null) return resourceClosing;
-                            return vertx == null ? Future.succeededFuture() : closeInstance(vertx);
-                        }
-                    });
-        } catch (Throwable failure) {
-            stopped = Future.failedFuture(failure);
-        }
+        // A delayed startup may produce its resource after shutdown begins.
+        Future<Void> stopped = starting == null ? closeIfPresent(retained) : starting.transform(result -> {
+            synchronized (VertXPreStartup.class) {
+                if (result.succeeded()) return closeInstance(result.result());
+                if (resourceClosing != null) return resourceClosing;
+                return closeIfPresent(vertx);
+            }
+        });
         stopped.onComplete(result -> {
             synchronized (VertXPreStartup.class) {
                 vertx = null;

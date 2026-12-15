@@ -8,10 +8,8 @@ import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthenticationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Vertx;
 import io.vertx.ext.auth.authentication.AuthenticationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 /**
@@ -34,16 +32,25 @@ public class PropertyFileAuthenticationProvider implements IGuicedAuthentication
         // No config required
     }
 
-    @Getter
     private static io.vertx.ext.auth.properties.PropertyFileAuthentication propertyFileAuth;
 
-    @Getter
+    public static synchronized io.vertx.ext.auth.properties.PropertyFileAuthentication getPropertyFileAuth() {
+        return propertyFileAuth;
+    }
+
     private static PropertyFileAuthOptions propertyFileAuthOptions;
+
+    public static synchronized PropertyFileAuthOptions getPropertyFileAuthOptions() {
+        return propertyFileAuthOptions;
+    }
 
     @Override
     public AuthenticationProvider getAuthenticationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        propertyFileAuthOptions = discoverOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthenticationProvider initializeProvider() {
+        propertyFileAuthOptions = Discovery.singleAnnotation(PropertyFileAuthOptions.class).orElse(null);
 
         if (propertyFileAuthOptions == null) {
             log.debug("No @PropertyFileAuthOptions annotation found — property file provider not activated");
@@ -74,16 +81,12 @@ public class PropertyFileAuthenticationProvider implements IGuicedAuthentication
 
     // ── Annotation discovery ────────────────────────────
 
-    private PropertyFileAuthOptions discoverOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(PropertyFileAuthOptions.class).orElse(null);
-    }
-
     // ── Placeholder helper ──────────────────────────────
 
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset() {
+    public static synchronized void reset() {
         propertyFileAuth = null;
         propertyFileAuthOptions = null;
     }

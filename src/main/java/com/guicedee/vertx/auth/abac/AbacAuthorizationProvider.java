@@ -8,12 +8,12 @@ import com.guicedee.client.Environment;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.vertx.auth.IGuicedAuthorizationProvider;
 import com.guicedee.vertx.spi.VertXPreStartup;
-import io.github.classgraph.ScanResult;
 import io.vertx.core.Vertx;
+import io.vertx.ext.auth.abac.Policy;
+import io.vertx.ext.auth.abac.PolicyBasedAuthorizationProvider;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.ext.auth.authorization.AuthorizationProvider;
-import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 import java.util.ServiceLoader;
@@ -40,16 +40,25 @@ import java.util.Set;
  */
 @Log4j2
 public class AbacAuthorizationProvider implements IGuicedAuthorizationProvider {
-    @Getter
-    private static io.vertx.ext.auth.abac.PolicyBasedAuthorizationProvider policyProvider;
+    private static PolicyBasedAuthorizationProvider policyProvider;
 
-    @Getter
+    public static synchronized PolicyBasedAuthorizationProvider getPolicyProvider() {
+        return policyProvider;
+    }
+
     private static AbacOptions abacOptions;
+
+    public static synchronized AbacOptions getAbacOptions() {
+        return abacOptions;
+    }
 
     @Override
     public AuthorizationProvider getAuthorizationProvider() {
-        ScanResult scanResult = Discovery.scanResult();
-        abacOptions = discoverAbacOptions(scanResult);
+        return initializeProvider();
+    }
+
+    private static synchronized AuthorizationProvider initializeProvider() {
+        abacOptions = Discovery.singleAnnotation(AbacOptions.class).orElse(null);
 
         if (abacOptions == null) {
             log.debug("No @AbacOptions annotation found — ABAC provider not activated");
@@ -59,73 +68,10 @@ public class AbacAuthorizationProvider implements IGuicedAuthorizationProvider {
         Vertx vertx = VertXPreStartup.getVertx();
 
         try {
-            policyProvider = io.vertx.ext.auth.abac.PolicyBasedAuthorizationProvider.create();
-            int count = 0;
-
-            // 1. Inline policies
-            for (String policyJson : abacOptions.policies()) {
-                String resolved = resolveEnvPlaceholders(policyJson);
-                if (!resolved.isBlank()) {
-                    io.vertx.ext.auth.abac.Policy policy = new io.vertx.ext.auth.abac.Policy(new JsonObject(resolved));
-                    policyProvider.addPolicy(policy);
-                    count++;
-                    log.debug("ABAC: Loaded inline policy: {}", policy.getName());
-                }
-            }
-
-            // 2. Policy files
-            String[] files = Environment.getSystemPropertyOrEnvironment(
-                            "VERTX_AUTH_ABAC_POLICY_FILES", ",", abacOptions.policyFiles())
-                    .split(",");
-
-            for (String filePath : files) {
-                String resolved = filePath.trim();
-                if (resolved.isBlank()) continue;
-
-                try {
-                    String content =
-                            vertx.fileSystem().readFileBlocking(resolved).toString();
-                    content = content.trim();
-
-                    if (content.startsWith("[")) {
-                        // Array of policies
-                        JsonArray array = new JsonArray(content);
-                        for (int i = 0; i < array.size(); i++) {
-                            io.vertx.ext.auth.abac.Policy policy =
-                                    new io.vertx.ext.auth.abac.Policy(array.getJsonObject(i));
-                            policyProvider.addPolicy(policy);
-                            count++;
-                            log.debug("ABAC: Loaded policy from file {}: {}", resolved, policy.getName());
-                        }
-                    } else {
-                        // Single policy
-                        io.vertx.ext.auth.abac.Policy policy =
-                                new io.vertx.ext.auth.abac.Policy(new JsonObject(content));
-                        policyProvider.addPolicy(policy);
-                        count++;
-                        log.debug("ABAC: Loaded policy from file {}: {}", resolved, policy.getName());
-                    }
-                } catch (Exception e) {
-                    log.error("ABAC: Failed to load policy file: {}", resolved, e);
-                }
-            }
-
-            // 3. SPI policy providers
-            Set<IAbacPolicyProvider> spiProviders = IGuiceContext.instance()
-                    .getLoader(IAbacPolicyProvider.class, true, ServiceLoader.load(IAbacPolicyProvider.class));
-            for (IAbacPolicyProvider spiProvider : spiProviders) {
-                var policies = spiProvider.getPolicies();
-                if (policies != null) {
-                    for (io.vertx.ext.auth.abac.Policy policy : policies) {
-                        policyProvider.addPolicy(policy);
-                        count++;
-                        log.debug(
-                                "ABAC: Loaded SPI policy from {}: {}",
-                                spiProvider.getClass().getName(),
-                                policy.getName());
-                    }
-                }
-            }
+            var provider = PolicyBasedAuthorizationProvider.create();
+            int count = loadInlinePolicies(provider, abacOptions.policies())
+                    + loadPolicyFiles(provider, vertx, abacOptions)
+                    + loadSpiPolicies(provider);
 
             if (count == 0) {
                 log.warn("ABAC: No policies loaded — provider will grant no authorizations");
@@ -133,17 +79,72 @@ public class AbacAuthorizationProvider implements IGuicedAuthorizationProvider {
                 log.info("ABAC authorization provider created with {} policy/policies", count);
             }
 
-            return policyProvider;
+            policyProvider = provider;
+            return provider;
         } catch (Exception e) {
             log.error("Failed to create ABAC authorization provider", e);
             return null;
         }
     }
 
-    // ── Annotation discovery ────────────────────────────
+    private static int loadInlinePolicies(PolicyBasedAuthorizationProvider provider, String[] inlinePolicies) {
+        int count = 0;
+        for (String policyJson : inlinePolicies) {
+            String resolved = resolveEnvPlaceholders(policyJson);
+            if (!resolved.isBlank()) {
+                var policy = new Policy(new JsonObject(resolved));
+                provider.addPolicy(policy);
+                count++;
+                log.debug("ABAC: Loaded inline policy {}", policy.getName());
+            }
+        }
+        return count;
+    }
 
-    private AbacOptions discoverAbacOptions(ScanResult scanResult) {
-        return Discovery.singleAnnotation(AbacOptions.class).orElse(null);
+    private static int loadPolicyFiles(PolicyBasedAuthorizationProvider provider, Vertx vertx, AbacOptions options) {
+        String files = Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_ABAC_POLICY_FILES", ",", options.policyFiles());
+        int count = 0;
+        for (String item : files.split(",")) {
+            String path = item.trim();
+            if (!path.isBlank()) {
+                count += loadPolicyFile(provider, vertx, path);
+            }
+        }
+        return count;
+    }
+
+    private static int loadPolicyFile(PolicyBasedAuthorizationProvider provider, Vertx vertx, String path) {
+        int count = 0;
+        try {
+            String content = vertx.fileSystem().readFileBlocking(path).toString().trim();
+            JsonArray policies = content.startsWith("[") ? new JsonArray(content) : new JsonArray().add(new JsonObject(content));
+            for (int i = 0; i < policies.size(); i++) {
+                var policy = new Policy(policies.getJsonObject(i));
+                provider.addPolicy(policy);
+                count++;
+                log.debug("ABAC: Loaded policy from {}: {}", path, policy.getName());
+            }
+        } catch (Exception failure) {
+            log.error("ABAC: Failed to load policy file {}", path, failure);
+        }
+        return count;
+    }
+
+    private static int loadSpiPolicies(PolicyBasedAuthorizationProvider provider) {
+        Set<IAbacPolicyProvider> spiProviders = IGuiceContext.instance()
+                .getLoader(IAbacPolicyProvider.class, true, ServiceLoader.load(IAbacPolicyProvider.class));
+        int count = 0;
+        for (IAbacPolicyProvider spiProvider : spiProviders) {
+            var policies = spiProvider.getPolicies();
+            if (policies != null) {
+                for (Policy policy : policies) {
+                    provider.addPolicy(policy);
+                    count++;
+                    log.debug("ABAC: Loaded policy from {}: {}", spiProvider.getClass().getName(), policy.getName());
+                }
+            }
+        }
+        return count;
     }
 
     // ── Env / placeholder helpers ───────────────────────
@@ -159,7 +160,7 @@ public class AbacAuthorizationProvider implements IGuicedAuthorizationProvider {
     /**
      * Resets all state — for testing purposes.
      */
-    public static void reset() {
+    public static synchronized void reset() {
         if (policyProvider != null) {
             policyProvider.clear();
         }
