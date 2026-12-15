@@ -415,6 +415,22 @@ Reactive helpers expose `Uni` from `io.smallrye.mutiny`. Applications using
 The transitive `jakarta.cdi` API remains available for existing consumers, including
 access to `jakarta.inject` annotations. Its Maven dependency is declared directly.
 
+### MicroProfile Reactive Streams Operators
+
+The `com.guicedee.vertx` module descriptor declares no MicroProfile
+`ReactiveStreamsEngine` provider. The Mutiny helpers provide `Uni` for the Vert.x
+integration. Support for the separate Operators contract remains unverified at
+the distribution level, and the owner decision on suite selection is pending.
+
+RUNTIME-002 remains open pending the refreshed failure ledger. If the owner
+selects the Operators suite, validation must identify the engine loaded from the
+shipped distribution and exercise backpressure, cancellation, termination and
+errors through the official factory. The run record must include the candidate
+commit, toolchain, run ID, selection totals, raw results and a disposition for
+each incomplete case. If the owner excludes the suite, record that decision and
+retain the unsupported or blocked evidence in the ledger.
+[Failure ledger refresh](https://github.com/GuicedEE/MicroProfile-TCK/issues/12)
+
 ## 🤝 Contributing
 
 Issues and pull requests are welcome — please add tests for new event patterns, codecs, or configurators.

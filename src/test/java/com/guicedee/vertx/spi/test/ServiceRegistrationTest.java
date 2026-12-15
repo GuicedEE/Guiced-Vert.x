@@ -11,6 +11,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ServiceRegistrationTest {
     @Test
+    void operatorsClasspathRegistrationRequiresModuleRegistration() throws Exception {
+        String service = "org.eclipse.microprofile.reactive.streams.operators.spi.ReactiveStreamsEngine";
+        String resource = "META-INF/services/" + service;
+        Module module = VertXModule.class.getModule();
+        try (var stream = module.getResourceAsStream(resource)) {
+            if (stream != null) {
+                assertTrue(module.getDescriptor().provides().stream()
+                        .anyMatch(provider -> provider.service().equals(service)), resource);
+            }
+        }
+    }
+
+    @Test
     void classpathProvidersMatchModuleDescriptor() throws Exception {
         Module module = VertXModule.class.getModule();
         for (var service : module.getDescriptor().provides()) {
