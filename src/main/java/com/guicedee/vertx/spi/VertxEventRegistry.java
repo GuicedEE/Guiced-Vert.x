@@ -659,7 +659,6 @@ public class VertxEventRegistry {
                                     "Worker dispatch setup failed for {}: {}", message.address(), ex.getMessage(), ex));
                 }
             } else {
-                // Defer so the CallScope is established at subscription time
                 handleMethodBasedConsumer(message, method, methodClass);
                 return Uni.createFrom().voidItem();
             }
@@ -746,187 +745,73 @@ public class VertxEventRegistry {
      * Handles a message by invoking a method-based consumer
      */
     private static void handleMethodBasedConsumer(Message<?> message, Method method, Class<?> methodClass) {
-        // Execute the consumer invocation within a Uni so interceptors/scopes can participate.
         VertXPreStartup.getVertx().runOnContext(_ -> {
-            CallScoper callScoper = IGuiceContext.get(CallScoper.class);
+            CallScoper callScoper = null;
             boolean started = false;
-            if (!callScoper.isStartedScope()) {
-                callScoper.enter();
-                started = true;
-            }
-            CallScopeProperties props = IGuiceContext.get(CallScopeProperties.class);
-            if (props.getSource() == null || props.getSource() == CallScopeSource.Unknown) {
-                props.setSource(CallScopeSource.VertXConsumer);
-            }
-
-            // Obtain target instance from Guice
-            Object instance = IGuiceContext.get(methodClass);
-
-            // Prepare parameters
-            Object[] params = prepareMethodParameters(method, message);
-            // Invoke on the current thread (event-loop or worker depending on dispatch)
-            Object invocationResult;
             try {
-                invocationResult = method.invoke(instance, params);
-            } catch (IllegalAccessException | InvocationTargetException e) {
-                Throwable cause = (e instanceof InvocationTargetException && e.getCause() != null) ? e.getCause() : e;
-                log.error(
-                        "Error invoking consumer {}.{}(): {}",
-                        methodClass.getSimpleName(),
-                        method.getName(),
-                        cause.getMessage(),
-                        cause);
-                try {
-                    message.fail(500, String.valueOf(cause.getMessage()));
-                } catch (Throwable ignored) {
+                callScoper = IGuiceContext.get(CallScoper.class);
+                if (!callScoper.isStartedScope()) {
+                    callScoper.enter();
+                    started = true;
                 }
-                if (started && callScoper != null) {
+                CallScopeProperties props = IGuiceContext.get(CallScopeProperties.class);
+                if (props.getSource() == null || props.getSource() == CallScopeSource.Unknown) {
+                    props.setSource(CallScopeSource.VertXConsumer);
+                }
+
+                Object instance = IGuiceContext.get(methodClass);
+                Object result = method.invoke(instance, prepareMethodParameters(method, message));
+                Uni<?> asyncResult;
+                if (result instanceof Uni<?> uni) {
+                    asyncResult = uni;
+                } else if (result instanceof Future<?> future) {
+                    asyncResult = Uni.createFrom().completionStage(future.toCompletionStage());
+                } else if (result instanceof java.util.concurrent.CompletableFuture<?> future) {
+                    asyncResult = Uni.createFrom().completionStage(future);
+                } else {
+                    if (result != null) {
+                        replyToConsumerMessage(message, result);
+                    }
+                    return;
+                }
+
+                asyncResult.subscribe().with(
+                        item -> replyToConsumerMessage(message, item),
+                        failure -> failConsumerMessage(message, method, methodClass, failure));
+            } catch (Throwable failure) {
+                Throwable cause = failure instanceof InvocationTargetException && failure.getCause() != null
+                        ? failure.getCause()
+                        : failure;
+                failConsumerMessage(message, method, methodClass, cause);
+            } finally {
+                // Completion may run later or on another thread. Exit on the thread that entered the scope.
+                if (started) {
                     callScoper.exit();
-                }
-                return;
-            }
-
-            final CallScoper finalScoper = callScoper;
-            final boolean finalStarted = started;
-
-            // If the invoked method already returned a Uni, integrate it into the chain.
-            if (invocationResult instanceof Uni<?>) {
-                @SuppressWarnings("unchecked")
-                Uni<Object> uniResult = (Uni<Object>) invocationResult;
-                uniResult
-                        .onItem()
-                        .invoke(res -> {
-                            // Reply with the resulting item (may be null)
-                            try {
-                                message.reply(res);
-                            } catch (Throwable t) {
-                                log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
-                            }
-                        })
-                        .onFailure()
-                        .invoke(ex -> {
-                            log.error("Uni failure for consumer on {}: {}", message.address(), ex.getMessage(), ex);
-                            try {
-                                message.fail(500, String.valueOf(ex.getMessage()));
-                            } catch (Throwable ignored) {
-                            }
-                        })
-                        .subscribe()
-                        .with(
-                                ignored -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
-                                        finalScoper.exit();
-                                    }
-                                },
-                                ex -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
-                                        finalScoper.exit();
-                                    }
-                                    log.error(
-                                            "Unexpected error in Uni subscription for {}: {}",
-                                            message.address(),
-                                            ex.getMessage(),
-                                            ex);
-                                });
-            }
-            // Handle Vert.x Future result by converting to Uni
-            else if (invocationResult instanceof Future<?> fut) {
-                Uni.createFrom()
-                        .completionStage(fut.toCompletionStage())
-                        .onItem()
-                        .invoke(res -> {
-                            try {
-                                message.reply(res);
-                            } catch (Throwable t) {
-                                log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
-                            }
-                        })
-                        .onFailure()
-                        .invoke(ex -> {
-                            log.error("Future failure for consumer on {}: {}", message.address(), ex.getMessage(), ex);
-                            try {
-                                message.fail(500, String.valueOf(ex.getMessage()));
-                            } catch (Throwable ignored) {
-                            }
-                        })
-                        .subscribe()
-                        .with(
-                                ignored -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
-                                        finalScoper.exit();
-                                    }
-                                },
-                                ex -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
-                                        finalScoper.exit();
-                                    }
-                                    log.error(
-                                            "Unexpected error in Future subscription for {}: {}",
-                                            message.address(),
-                                            ex.getMessage(),
-                                            ex);
-                                });
-            }
-            // Handle CompletableFuture similarly
-            else if (invocationResult instanceof java.util.concurrent.CompletableFuture<?> cf) {
-                Uni.createFrom()
-                        .completionStage(cf)
-                        .onItem()
-                        .invoke(res -> {
-                            try {
-                                message.reply(res);
-                            } catch (Throwable t) {
-                                log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
-                            }
-                        })
-                        .onFailure()
-                        .invoke(ex -> {
-                            log.error(
-                                    "CompletableFuture failure for consumer on {}: {}",
-                                    message.address(),
-                                    ex.getMessage(),
-                                    ex);
-                            try {
-                                message.fail(500, String.valueOf(ex.getMessage()));
-                            } catch (Throwable ignored) {
-                            }
-                        })
-                        .subscribe()
-                        .with(
-                                ignored -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
-                                        finalScoper.exit();
-                                    }
-                                },
-                                ex -> {
-                                    if (finalStarted && finalScoper != null && finalScoper.isStartedScope()) {
-                                        finalScoper.exit();
-                                    }
-                                    log.error(
-                                            "Unexpected error in CompletableFuture subscription for {}: {}",
-                                            message.address(),
-                                            ex.getMessage(),
-                                            ex);
-                                });
-            }
-            // Synchronous result
-            else if (invocationResult != null) {
-                try {
-                    message.reply(invocationResult);
-                } catch (Throwable t) {
-                    log.error("Failed to reply to message on {}: {}", message.address(), t.getMessage(), t);
-                }
-                if (finalStarted && finalScoper != null) {
-                    finalScoper.exit();
-                }
-            }
-            // null result = void method, no reply needed
-            else {
-                if (finalStarted && finalScoper != null) {
-                    finalScoper.exit();
                 }
             }
         });
+    }
+
+    private static void replyToConsumerMessage(Message<?> message, Object result) {
+        try {
+            message.reply(result);
+        } catch (Throwable failure) {
+            log.error("Failed to reply to message on {}: {}", message.address(), failure.getMessage(), failure);
+        }
+    }
+
+    private static void failConsumerMessage(Message<?> message, Method method, Class<?> methodClass, Throwable failure) {
+        log.error(
+                "Error invoking consumer {}.{}() on {}: {}",
+                methodClass.getSimpleName(),
+                method.getName(),
+                message.address(),
+                failure.getMessage(),
+                failure);
+        try {
+            message.fail(500, String.valueOf(failure.getMessage()));
+        } catch (Throwable ignored) {
+        }
     }
 
     /**

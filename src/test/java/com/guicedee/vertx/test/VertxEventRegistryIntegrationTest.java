@@ -1,6 +1,7 @@
 package com.guicedee.vertx.test;
 
 import com.guicedee.client.IGuiceContext;
+import com.guicedee.client.scopes.CallScoper;
 import com.guicedee.client.utils.LogUtils;
 import com.guicedee.vertx.VertxEventDefinition;
 import com.guicedee.vertx.VertxEventOptions;
@@ -9,12 +10,15 @@ import com.guicedee.vertx.spi.VertXPreStartup;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.Message;
+import io.vertx.core.eventbus.ReplyException;
 import org.apache.logging.log4j.Level;
 import org.junit.jupiter.api.*;
 
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -79,6 +83,27 @@ public class VertxEventRegistryIntegrationTest {
         assertEquals("abc123", lastHeaderValue.get(), "Header should be visible to consumer");
     }
 
+    @Test
+    public void testAsyncConsumerRestoresScopeBeforeItsResultCompletes() throws Exception {
+        for (String outcome : java.util.List.of("success", "failure", "cancel")) {
+            var scopeProbe = new CompletableFuture<Boolean>();
+            AsyncScopeConsumer.scopeProbe.set(scopeProbe);
+            try {
+                var reply = vertx.eventBus().<String>request("test.async.scope", outcome)
+                        .toCompletionStage().toCompletableFuture();
+                assertFalse(scopeProbe.get(5, TimeUnit.SECONDS), outcome + " leaked the call scope into the next callback");
+                if (outcome.equals("success")) {
+                    assertEquals("completed", reply.get(5, TimeUnit.SECONDS).body());
+                } else {
+                    var failure = assertThrows(ExecutionException.class, () -> reply.get(5, TimeUnit.SECONDS));
+                    assertEquals(500, assertInstanceOf(ReplyException.class, failure.getCause()).failureCode());
+                }
+            } finally {
+                AsyncScopeConsumer.scopeProbe.set(null);
+            }
+        }
+    }
+
     private static void awaitTrue(java.util.concurrent.Callable<Boolean> condition, Duration timeout) throws Exception {
         long deadline = System.nanoTime() + timeout.toNanos();
         while (System.nanoTime() < deadline) {
@@ -104,6 +129,28 @@ public class VertxEventRegistryIntegrationTest {
         public void consume(Message<String> message) {
             lastPublishedMessage.set(message.body());
             lastHeaderValue.set(message.headers().get("session"));
+        }
+    }
+
+    @VertxEventDefinition(value = "test.async.scope", options = @VertxEventOptions(localOnly = true))
+    public static class AsyncScopeConsumer {
+        private static final AtomicReference<CompletableFuture<Boolean>> scopeProbe = new AtomicReference<>();
+
+        public CompletableFuture<String> consume(Message<String> message) {
+            CallScoper scoper = IGuiceContext.get(CallScoper.class);
+            assertTrue(scoper.isStartedScope());
+            CompletableFuture<Boolean> probe = scopeProbe.get();
+            var result = new CompletableFuture<String>();
+            Vertx.currentContext().runOnContext(ignored -> {
+                probe.complete(scoper.isStartedScope());
+                switch (message.body()) {
+                    case "success" -> result.complete("completed");
+                    case "failure" -> result.completeExceptionally(new IllegalStateException("consumer failed"));
+                    case "cancel" -> result.cancel(false);
+                    default -> result.completeExceptionally(new IllegalArgumentException(message.body()));
+                }
+            });
+            return result;
         }
     }
 
