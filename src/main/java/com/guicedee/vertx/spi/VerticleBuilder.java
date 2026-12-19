@@ -204,14 +204,13 @@ public class VerticleBuilder {
     private List<String> getAppliedPackageNames(String packageName, Verticle annotation) {
         List<String> packageNames = new ArrayList<>();
         packageNames.add(packageName);
-        if (annotation.capabilities().length == 0) {
-            for (Verticle.Capabilities value : Verticle.Capabilities.values()) {
-                packageNames.add(value.getPackageName());
-            }
-        } else {
-            for (Verticle.Capabilities capability : annotation.capabilities()) {
-                packageNames.add(capability.getPackageName());
-            }
+        String override = com.guicedee.client.Environment.getSystemPropertyOrEnvironment("VERTX_VERTICLE_CAPABILITIES");
+        Verticle.Capabilities[] selected = override == null ? annotation.capabilities()
+                : ConfiguredOptions.list(override).stream()
+                        .map(name -> ConfiguredOptions.choice(Verticle.Capabilities.class, name))
+                        .toArray(Verticle.Capabilities[]::new);
+        for (var capability : selected.length == 0 ? Verticle.Capabilities.values() : selected) {
+            packageNames.add(capability.getPackageName());
         }
         return packageNames;
     }
@@ -302,6 +301,7 @@ public class VerticleBuilder {
     private DeploymentOptions toDeploymentOptions(Verticle annotation) {
         var resolved = new DeploymentOptions();
         applyThreadOptions(resolved, annotation);
+        ConfiguredOptions.configure(resolved);
         int instances = Integer.parseInt(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                 "VERTX_VERTICLE_DEFAULT_INSTANCES", String.valueOf(annotation == null ? 1 : annotation.defaultInstances())));
         if (instances != 1) {

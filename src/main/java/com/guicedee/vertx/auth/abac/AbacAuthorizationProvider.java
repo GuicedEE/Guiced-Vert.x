@@ -89,6 +89,16 @@ public class AbacAuthorizationProvider implements IGuicedAuthorizationProvider {
 
     private static int loadInlinePolicies(PolicyBasedAuthorizationProvider provider, String[] inlinePolicies) {
         int count = 0;
+        String override = Environment.getSystemPropertyOrEnvironment("VERTX_AUTH_ABAC_POLICIES");
+        if (override != null) {
+            if (override.isBlank()) return 0;
+            for (Object entry : new io.vertx.core.json.JsonArray(override)) {
+                if (!(entry instanceof JsonObject json)) throw new IllegalArgumentException("Expected ABAC policy objects");
+                provider.addPolicy(new Policy(json));
+                count++;
+            }
+            return count;
+        }
         for (String policyJson : inlinePolicies) {
             String resolved = resolveEnvPlaceholders(policyJson);
             if (!resolved.isBlank()) {

@@ -11,6 +11,7 @@ module com.guicedee.vertx {
     provides io.vertx.core.spi.VertxServiceProvider with
             com.guicedee.vertx.HttpTransportCapture;
 
+    requires tools.jackson.core;
     requires io.netty.transport;
     requires io.netty.common;
     requires transitive io.vertx.auth.common;

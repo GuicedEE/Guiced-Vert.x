@@ -377,4 +377,52 @@ class ConfigurationContractTest {
         assertEquals(List.of(), ((OAuth2AuthorizationURL) captured.getLast()).getScopes());
         assertEquals("https://explicit.test", ((OAuth2AuthorizationURL) captured.getLast()).getRedirectUri());
     }
+
+    @com.guicedee.client.annotations.EventBusDefaults(
+            tcpNoDelay = "false", idleTimeout = "TEST_IDLE", idleTimeoutUnit = "seconds",
+            enabledSecureTransportProtocols = "TLSv1.3", sslEngineOptions = "jdk",
+            trustOptions = "{\"type\":\"PEM\"}", keyCertOptions = "{\"type\":\"JKS\"}")
+    @com.guicedee.client.annotations.ResolverDefaults(hostsValue = "127.0.0.1 example")
+    @com.guicedee.client.annotations.DeploymentDefaults(classLoader = "system", config = "{\"job\":\"test\"}")
+    @com.guicedee.client.annotations.EnvironmentProperty(name = "TEST_IDLE", value = "25")
+    static class Advanced {}
+
+    @Test
+    void groupedDefaultsReachActualVertxOptionsAndYieldToOverrides() throws Exception {
+        try {
+            Environment.configureApplication(Advanced.class);
+            var options = configured();
+            var bus = options.getEventBusOptions();
+            assertFalse(bus.isTcpNoDelay());
+            assertEquals(25, bus.getIdleTimeout());
+            assertEquals(TimeUnit.SECONDS, bus.getIdleTimeoutUnit());
+            assertEquals(Set.of("TLSv1.3"), bus.getEnabledSecureTransportProtocols());
+            assertInstanceOf(io.vertx.core.net.PemTrustOptions.class, bus.getTrustOptions());
+            assertInstanceOf(io.vertx.core.net.JksOptions.class, bus.getKeyCertOptions());
+            assertEquals("127.0.0.1 example", options.getAddressResolverOptions().getHostsValue().toString());
+            System.setProperty("VERTX_EVENTBUS_IDLE_TIMEOUT", "44");
+            assertEquals(44, configured().getEventBusOptions().getIdleTimeout());
+            var deployment = (DeploymentOptions) invoke(VerticleBuilder.class, new VerticleBuilder(),
+                    "toDeploymentOptions", new Class<?>[] {Verticle.class}, (Object) null);
+            assertEquals("test", deployment.getConfig().getString("job"));
+            assertSame(ClassLoader.getSystemClassLoader(), deployment.getClassLoader());
+        } finally {
+            Environment.configureApplication(ConfigurationContractTest.class);
+        }
+    }
+
+    @Test
+    void connectionOverridesReplaceEndpointArraysAndDefaultFlags() throws Exception {
+        System.setProperty("REDIS_ENDPOINTS", "redis://first, redis://second");
+        System.setProperty("REDIS_DEFAULT_CONNECTION", "false");
+        System.setProperty("GRPC_DEFAULT_CONNECTION", "false");
+        var redis = RedisPreStartup.buildFromAnnotation(annotation(RedisOptions.class, Map.of()));
+        assertEquals(List.of("redis://first", "redis://second"), redis.getEndpoints());
+        assertFalse(redis.isDefaultConnection());
+        assertFalse(GrpcPreStartup.buildFromAnnotation(annotation(GrpcOptions.class, Map.of())).isDefaultConnection());
+        System.setProperty("VERTX_VERTICLE_CAPABILITIES", "Rest, Web");
+        assertEquals(List.of("app", "com.guicedee.rest", "com.guicedee.vertx.web"),
+                invoke(VerticleBuilder.class, new VerticleBuilder(), "getAppliedPackageNames",
+                        new Class<?>[] {String.class, Verticle.class}, "app", annotation(Verticle.class, Map.of())));
+    }
 }

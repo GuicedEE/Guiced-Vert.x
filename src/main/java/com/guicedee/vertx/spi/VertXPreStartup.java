@@ -94,6 +94,7 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
         processFileSystemOptions(options);
         processEventBusOptions(options);
         processAddressResolverOptions(options);
+        ConfiguredOptions.configure(options);
         return options;
     }
 
@@ -369,6 +370,7 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
                 io.vertx.core.http.ClientAuth.valueOf(com.guicedee.client.Environment.getSystemPropertyOrEnvironment(
                         "VERTX_EVENTBUS_CLIENT_AUTH",
                         annotation == null ? resolved.getClientAuth().name() : annotation.clientAuth())));
+        ConfiguredOptions.configure(resolved);
         options.setEventBusOptions(resolved);
     }
 
@@ -420,6 +422,7 @@ public class VertXPreStartup implements IGuicePreStartup<VertXPreStartup>, IGuic
         applyListOption("VERTX_ADDR_RESOLVER_SEARCH_DOMAINS", annotation == null ? new String[0] : annotation.searchDomains(),
                 resolved::setSearchDomains);
         applyDnsFlags(resolved, annotation);
+        ConfiguredOptions.configure(resolved);
         options.setAddressResolverOptions(resolved);
     }
 

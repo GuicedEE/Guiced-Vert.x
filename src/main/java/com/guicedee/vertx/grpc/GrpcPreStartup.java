@@ -81,7 +81,8 @@ public class GrpcPreStartup implements IGuicePreStartup<GrpcPreStartup> {
         info.setTranscodingEnabled(booleanOption("GRPC_TRANSCODING_ENABLED", opts.transcodingEnabled()));
 
         // Default connection
-        info.setDefaultConnection(opts.defaultConnection());
+        info.setDefaultConnection(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment(
+                "GRPC_DEFAULT_CONNECTION", Boolean.toString(opts.defaultConnection()))));
 
         return info;
     }

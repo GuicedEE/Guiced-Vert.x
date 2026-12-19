@@ -68,8 +68,9 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         info.setConnectionString(resolve(opts.connectionString(), "REDIS_CONNECTION_STRING", "redis://localhost:6379"));
 
         // Additional endpoints
-        for (String endpoint : opts.endpoints()) {
-            String resolved = resolveEnvPlaceholders(endpoint);
+        String endpoints = Environment.getSystemPropertyOrEnvironment("REDIS_ENDPOINTS", ",", opts.endpoints());
+        for (String endpoint : endpoints.split(",")) {
+            String resolved = endpoint.trim();
             if (resolved != null && !resolved.isBlank()) {
                 info.addEndpoint(resolved);
             }
@@ -106,7 +107,8 @@ public class RedisPreStartup implements IGuicePreStartup<RedisPreStartup> {
         info.setDatabase(intOption("REDIS_DATABASE", opts.database()));
 
         // Default connection
-        info.setDefaultConnection(opts.defaultConnection());
+        info.setDefaultConnection(Boolean.parseBoolean(Environment.getSystemPropertyOrEnvironment(
+                "REDIS_DEFAULT_CONNECTION", Boolean.toString(opts.defaultConnection()))));
 
         return info;
     }
