@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package com.guicedee.vertx.auth.htpasswd;
 
 import com.guicedee.client.utils.Discovery;

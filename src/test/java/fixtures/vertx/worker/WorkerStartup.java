@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package fixtures.vertx.worker;
 
 import com.guicedee.vertx.spi.VerticleStartup;

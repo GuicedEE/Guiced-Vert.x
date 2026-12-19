@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package com.guicedee.vertx.auth.otp;
 
 import java.lang.annotation.ElementType;

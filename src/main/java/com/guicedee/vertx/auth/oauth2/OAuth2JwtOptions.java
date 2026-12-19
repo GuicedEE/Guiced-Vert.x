@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package com.guicedee.vertx.auth.oauth2;
 
 import java.lang.annotation.Retention;

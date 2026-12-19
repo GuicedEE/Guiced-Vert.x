@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 open module guiced.vertx.test {
     requires com.google.guice;
     requires com.guicedee.client;
