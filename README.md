@@ -385,7 +385,6 @@ flowchart LR
     com_guicedee_vertx --> io_vertx_core["io.vertx.core<br/>Vert.x runtime"]
     com_guicedee_vertx --> io_vertx_auth_common["io.vertx.auth.common<br/>Authentication & Authorization"]
     com_guicedee_vertx --> io_smallrye_mutiny["io.smallrye.mutiny<br/>reactive streams"]
-    com_guicedee_vertx --> jakarta_cdi["jakarta.cdi<br/>annotation API compatibility"]
     com_guicedee_vertx --> io_github_classgraph["io.github.classgraph<br/>annotation scanning"]
 ```
 
@@ -412,8 +411,7 @@ wrappers; response-future completion alone does not prove physical closure.
 Reactive helpers expose `Uni` from `io.smallrye.mutiny`. Applications using
 `io.vertx.mutiny.*` wrapper types must declare the `vertx-mutiny` dependency and
 `requires io.vertx.mutiny` themselves; Guiced Vert.x does not require those bindings.
-The transitive `jakarta.cdi` API remains available for existing consumers, including
-access to `jakarta.inject` annotations. Its Maven dependency is declared directly.
+Guice manages injection for Vert.x services. Applications can use `com.google.inject.Inject` directly. Jakarta Inject annotations do not require the optional CDI bridge.
 
 ### MicroProfile Reactive Streams Operators
 
